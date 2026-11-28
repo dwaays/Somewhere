@@ -127,7 +127,8 @@
       flags: {},
       daysAway: 0,
       legacyNote: null,
-      weather: "clear"
+      weather: "clear",
+      dailyEvent: "none" // NEW: The random daily event
     };
 
     function save() {
@@ -144,6 +145,7 @@
         if (!state.daysAway) state.daysAway = 0;
         if (state.legacyNote === undefined) state.legacyNote = null;
         if (!state.weather) state.weather = "clear";
+        if (!state.dailyEvent) state.dailyEvent = "none";
       }
     }
 
@@ -162,7 +164,7 @@
         localStorage.removeItem("somewhere_save");
         state = {
           day: 1, actionsLeft: 3, lastPlayedAt: Date.now(),
-          sceneId: "room", flags: {}, daysAway: 0, legacyNote: note, weather: "clear"
+          sceneId: "room", flags: {}, daysAway: 0, legacyNote: note, weather: "clear", dailyEvent: "none"
         };
         save();
         location.reload();
@@ -182,6 +184,7 @@
         state.actionsLeft = 3;
         state.sceneId = "morning";
         rollWeather();
+        rollDailyEvent();
       }
     }
 
@@ -190,6 +193,16 @@
       if (roll < 0.3) state.weather = "rain";
       else if (roll < 0.5) state.weather = "fog";
       else state.weather = "clear";
+    }
+
+    // NEW: The Daily Event Engine
+    function rollDailyEvent() {
+      const roll = Math.random();
+      if (roll < 0.2) state.dailyEvent = "raven";
+      else if (roll < 0.4) state.dailyEvent = "storm";
+      else if (roll < 0.6) state.dailyEvent = "gift";
+      else if (roll < 0.8) state.dailyEvent = "silent_bird";
+      else state.dailyEvent = "none";
     }
 
     const scenes = {
@@ -303,6 +316,8 @@
           if (state.weather === "rain") t += "Rain hammers against the glass. Past it, the wall that shouldn't be there is dark and wet. Ivy's light is on.";
           else if (state.weather === "fog") t += "You can't see anything but white. The wall is gone. Ivy's light is a pale yellow smudge in the fog.";
           else t += "Sunlight hits the mud. The wall that shouldn't be there casts a strange shadow. Ivy's light is off.";
+          
+          if (state.dailyEvent === "raven") t += "\n\nA large black raven sits on the windowsill. It is looking right at you.";
           return t;
         },
         choices: [{ label: "Go back", next: "room", free: true, tag: null }]
@@ -310,13 +325,16 @@
       yard: {
         getText: function() {
           let t = "The yard is mostly mud. ";
-          if (state.weather === "rain") t += "The mud is deep and sucks at your shoes. ";
+          if (state.weather === "rain" || state.dailyEvent === "storm") t += "The mud is deep and sucks at your shoes. ";
           if (state.weather === "fog") t += "The fog is so thick you can barely see the tree. ";
           t += "The wall with the door is behind you.";
           
           if (state.flags.foundFeather) t += " The feather you found is still stuck in the bark of the tree.";
-          if (state.flags.birdFed) t += " The bird is still perched on the low branch.";
+          if (state.flags.birdFed && state.dailyEvent !== "silent_bird") t += " The bird is still perched on the low branch.";
           if (state.flags.birdFed && state.flags.stoleStone) t += "\n\nA grey hare sits at the edge of the mud. It is perfectly still. It is watching you.";
+          
+          if (state.dailyEvent === "gift") t += "\n\nSomeone has left a small, tied bundle of dried flowers on the porch step.";
+          
           return t;
         },
         choices: [
@@ -412,6 +430,8 @@
       },
       yard_bird: {
         getText: function() {
+          if (state.dailyEvent === "silent_bird") return "The branch is empty. The bird is gone today.";
+          
           let t = "A small brown bird sits on a low branch of the leaning tree. ";
           if (state.weather === "rain") t += "It looks wet and miserable. ";
           t += "It's watching you.";
@@ -492,7 +512,6 @@
         text: "The coin falls for a long time. You never hear it hit the water. You wait, but the sound doesn't come.",
         choices: [{ label: "Go back", next: "well", free: true, tag: null }]
       },
-      // NEW: The Ivy Dialogue Tree
       ivy: {
         getText: function() {
           if (!state.flags.metIvy) return "Ivy opens the door. She is holding a lamp she doesn't need. \"You're late,\" she says, like she's been expecting you for years.";
@@ -544,7 +563,8 @@
       },
       morning: {
         getText: function() {
-          if (state.day >= 7) return "Seven days. The road outside the wall is clear. It is time to leave. You can stay, or you can go.";
+          // NEW: The 30-day limit
+          if (state.day >= 30) return "Thirty days. The road outside the wall is clear. It is time to leave. You can stay, or you can go.";
           
           let t = "While you were asleep: bread outside your door. ";
           if (state.flags.stoleStone) t = "While you were asleep: the step outside your door is bare. No bread today. The dust has settled.";
@@ -555,13 +575,25 @@
           if (state.weather === "fog") t += " The window is completely white with fog.";
           if (state.weather === "clear") t += " The sun is shining through the glass.";
           
+          // NEW: Append the daily event
+          if (state.dailyEvent === "storm") {
+            t += "\n\nA storm is raging outside. The wind is tearing at the roof. You feel exhausted. You only have 2 actions today.";
+            state.actionsLeft = 2;
+          }
+          if (state.dailyEvent === "gift") {
+            t += "\n\nSomeone left a small bundle of dried flowers on the step.";
+          }
+          if (state.dailyEvent === "silent_bird") {
+            t += "\n\nThe morning is unusually quiet. You don't hear the bird.";
+          }
+          
           return t;
         },
         choices: [
           { label: "Eat it", next: "new_day", free: true, tag: null, requiresDay: false },
           { label: "Save it", next: "new_day", free: true, tag: null, setFlag: "hasBread", requiresDay: false },
           { label: "Go and thank her", next: "ivy", free: true, tag: null, requiresDay: false },
-          { label: "Walk past the wall forever", next: "ending", free: true, tag: "leave", requiresDay: 7 }
+          { label: "Walk past the wall forever", next: "ending", free: true, tag: "leave", requiresDay: 30 }
         ]
       },
       new_day: {
@@ -631,6 +663,7 @@
         state.daysAway = 0; 
         document.getElementById("actions").textContent = "Day " + state.day + " — Actions left: 3";
         rollWeather(); 
+        rollDailyEvent(); // Roll the event here too
       }
 
       if (state.actionsLeft <= 0 && state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "dream" && state.sceneId !== "ending" && state.sceneId !== "write_note" && state.sceneId !== "porch" && state.sceneId !== "porch_sit") {
