@@ -188,21 +188,14 @@
     function rollWeather() {
       const season = getSeason();
       const roll = Math.random();
-      
       if (season === "Winter") {
-        if (roll < 0.6) state.weather = "rain"; 
-        else state.weather = "fog";
+        if (roll < 0.6) state.weather = "rain"; else state.weather = "fog";
       } else if (season === "Summer") {
-        if (roll < 0.7) state.weather = "clear";
-        else state.weather = "fog";
+        if (roll < 0.7) state.weather = "clear"; else state.weather = "fog";
       } else if (season === "Autumn") {
-        if (roll < 0.4) state.weather = "rain";
-        else if (roll < 0.6) state.weather = "fog";
-        else state.weather = "clear";
+        if (roll < 0.4) state.weather = "rain"; else if (roll < 0.6) state.weather = "fog"; else state.weather = "clear";
       } else {
-        if (roll < 0.3) state.weather = "rain";
-        else if (roll < 0.5) state.weather = "fog";
-        else state.weather = "clear";
+        if (roll < 0.3) state.weather = "rain"; else if (roll < 0.5) state.weather = "fog"; else state.weather = "clear";
       }
     }
 
@@ -220,6 +213,20 @@
       if (!state.history.includes(entry)) {
         state.history.push(entry);
       }
+    }
+
+    // NEW: The Sleep Function handles the random night event
+    function sleep() {
+      if (Math.random() < 0.2) {
+        // 20% chance to wake up at 3 AM
+        state.sceneId = "night_wake";
+      } else {
+        state.day++;
+        state.actionsLeft = state.flags.isSick ? 2 : 3;
+        state.sceneId = "morning";
+      }
+      save();
+      show();
     }
 
     const scenes = {
@@ -247,7 +254,42 @@
           { label: "Go out to the yard", next: "yard", free: false }
         ]
       },
-      // NEW: The Floorboard Safe
+      // NEW: THE NIGHT CYCLE
+      night_wake: {
+        text: "You wake up. It is completely dark. The air in the room is freezing. Through the window, the sky is a deep, unnatural purple. It is 3:00 AM. The rules of the world feel different right now.",
+        choices: [
+          { label: "Look out the window", next: "night_window", free: true, tag: null },
+          { label: "Walk into the yard in the dark", next: "night_yard", free: true, tag: null },
+          { label: "Go back to sleep", next: "morning", free: true, tag: null, onAction: function() { state.day++; state.actionsLeft = 3; } }
+        ]
+      },
+      night_window: {
+        text: "You look through the glass. The leaning tree is glowing faintly, like it is covered in moonlight. The stone wall is pitch black. You can't see Ivy's light.",
+        choices: [
+          { label: "Step back", next: "night_wake", free: true, tag: null }
+        ]
+      },
+      night_yard: {
+        text: "You step outside. The mud is freezing cold on your feet. The tree is glowing. And standing by the stone wall... is a figure. It is wearing a long coat. It is facing away from you.",
+        choices: [
+          { label: "Walk toward the figure", next: "night_figure", free: true, tag: null },
+          { label: "Look at the glowing tree", next: "night_tree", free: true, tag: null },
+          { label: "Go back inside", next: "night_wake", free: true, tag: null }
+        ]
+      },
+      night_figure: {
+        text: "You walk closer. The figure doesn't turn around. You realize the coat it is wearing is exactly the one from the Cart Man's wagon. The one that is older than yours. You reach out to touch its shoulder, and it dissolves into a flock of moths.",
+        choices: [
+          { label: "Step back", next: "night_yard", free: true, tag: null, onAction: function() { writeJournal("I saw a figure in the yard at 3 AM. It dissolved into moths."); } }
+        ]
+      },
+      night_tree: {
+        text: "You touch the bark of the tree. It is warm. The cuts in the bark are glowing gold. You can read the name that was half-finished. It is your name.",
+        choices: [
+          { label: "Step back", next: "night_yard", free: true, tag: null, onAction: function() { writeJournal("At 3 AM, I saw my own name carved into the tree."); } }
+        ]
+      },
+      // END NIGHT CYCLE
       floorboard: {
         getText: function() {
           let t = "You lift the heavy wooden board. The space beneath is dark and smells of dry earth.";
@@ -601,7 +643,6 @@
         text: "Inside the cart is a hairbrush, a broken pocket watch, and a coat that looks exactly like yours, but older.",
         choices: [{ label: "Go back", next: "yard_cart", free: true, tag: null }]
       },
-      // NEW: THE WELL'S DEPTHS
       well: {
         getText: function() {
           let t = "An old stone well sits at the edge of the yard. ";
@@ -615,7 +656,6 @@
           { label: "Listen to the well", next: "well_listen", free: true, tag: "look" },
           { label: "Shout your name into it", next: "well_shout", free: false, setFlag: "shoutedName" },
           { label: "Drop a coin in", next: "well_coin", free: false, requiresFlag: "hasCoin", setFlag: "droppedCoin", clearFlag: "hasCoin" },
-          // NEW: Drop the stone
           { label: "Drop the grey stone in", next: "well_stone", free: false, requiresFlag: "stoleStone", setFlag: "droppedStone", clearFlag: "stoleStone" },
           { label: "Go back", next: "yard", free: true, tag: null }
         ]
@@ -642,7 +682,6 @@
           onAction: function() { writeJournal("I dropped the tarnished coin into the well. I never heard it hit the water."); }
         }]
       },
-      // NEW: The Stone in the Well
       well_stone: {
         text: "You drop Ivy's grey stone into the dark. You wait for the splash, but it never comes. Instead, a few seconds later, a warm gust of air rises up from the well. It smells like summer.",
         choices: [{ 
@@ -774,17 +813,12 @@
         rollDailyEvent(); 
       }
 
-      if (state.actionsLeft <= 0 && state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "dream" && state.sceneId !== "porch" && state.sceneId !== "porch_sit") {
+      // Handle the Sleep button if out of actions
+      if (state.actionsLeft <= 0 && state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "dream" && state.sceneId !== "porch" && state.sceneId !== "porch_sit" && state.sceneId !== "night_wake" && state.sceneId !== "night_window" && state.sceneId !== "night_yard" && state.sceneId !== "night_figure" && state.sceneId !== "night_tree") {
         const sleepBtn = document.createElement("button");
         sleepBtn.className = "choice";
         sleepBtn.innerHTML = "Sleep <span class='tag'>rest</span>";
-        sleepBtn.onclick = function() {
-          state.day++;
-          state.actionsLeft = state.flags.isSick ? 2 : 3;
-          state.sceneId = "morning";
-          save();
-          show();
-        };
+        sleepBtn.onclick = sleep; // Use the new sleep function
         box.appendChild(sleepBtn);
         return; 
       }
@@ -830,17 +864,12 @@
         box.appendChild(button);
       });
 
-      if (state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "dream" && state.sceneId !== "porch" && state.sceneId !== "porch_sit") {
+      // Handle the Sleep Early button
+      if (state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "dream" && state.sceneId !== "porch" && state.sceneId !== "porch_sit" && state.sceneId !== "night_wake" && state.sceneId !== "night_window" && state.sceneId !== "night_yard" && state.sceneId !== "night_figure" && state.sceneId !== "night_tree") {
         const sleepBtn = document.createElement("button");
         sleepBtn.className = "choice";
         sleepBtn.innerHTML = "Sleep early <span class='tag'>rest</span>";
-        sleepBtn.onclick = function() { 
-          state.day++;
-          state.actionsLeft = state.flags.isSick ? 2 : 3;
-          state.sceneId = "morning"; 
-          save();
-          show();
-        };
+        sleepBtn.onclick = sleep; // Use the new sleep function
         box.appendChild(sleepBtn);
       }
     }
