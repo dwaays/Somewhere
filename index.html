@@ -79,18 +79,6 @@
       text-align: center;
       width: 200px;
     }
-    #note-input {
-      width: 100%;
-      background: #2a2a2a;
-      border: 1px solid #3a3a3a;
-      color: #e8e4dc;
-      font-family: Georgia, serif;
-      font-size: 16px;
-      padding: 10px;
-      margin-bottom: 10px;
-      border-radius: 4px;
-      resize: none;
-    }
   </style>
 </head>
 <body>
@@ -126,7 +114,6 @@
       sceneId: "room",
       flags: {},
       daysAway: 0,
-      legacyNote: null,
       weather: "clear",
       dailyEvent: "none",
       sickDays: 0 
@@ -144,7 +131,6 @@
         if (!state.flags) state.flags = {};
         if (!state.actionsLeft) state.actionsLeft = 3;
         if (!state.daysAway) state.daysAway = 0;
-        if (state.legacyNote === undefined) state.legacyNote = null;
         if (!state.weather) state.weather = "clear";
         if (!state.dailyEvent) state.dailyEvent = "none";
         if (!state.sickDays) state.sickDays = 0;
@@ -161,12 +147,11 @@
     }
 
     function resetGame() {
-      if (confirm("Erase your memory of this place?")) {
-        const note = state.legacyNote;
+      if (confirm("Erase your memory of this place? You will start again at Day 1.")) {
         localStorage.removeItem("somewhere_save");
         state = {
           day: 1, actionsLeft: 3, lastPlayedAt: Date.now(),
-          sceneId: "room", flags: {}, daysAway: 0, legacyNote: note, weather: "clear", dailyEvent: "none", sickDays: 0
+          sceneId: "room", flags: {}, daysAway: 0, weather: "clear", dailyEvent: "none", sickDays: 0
         };
         save();
         location.reload();
@@ -225,8 +210,7 @@
           { label: "Open the window", next: "window", free: false },
           { label: "Sit on the porch", next: "porch", free: true, tag: "look" },
           { label: "Go see Ivy", next: "ivy", free: false },
-          { label: "Go out to the yard", next: "yard", free: false },
-          { label: "Walk out past the wall", next: "leave", free: false }
+          { label: "Go out to the yard", next: "yard", free: false }
         ]
       },
       porch: {
@@ -304,7 +288,6 @@
       },
       mattress: {
         getText: function() {
-          if (state.legacyNote) return "A note, in handwriting that is strangely familiar. It says:\n\n\"" + state.legacyNote + "\"";
           return "A note, in handwriting that isn't yours. \"The room is yours now. Feed the bird. Don't trust the man with the cart. — S.\"";
         },
         choices: [
@@ -575,13 +558,6 @@
         text: "You put a smooth grey stone in your pocket. It is heavier than it looks. When you look back, Ivy is watching you. She doesn't stop you.",
         choices: [{ label: "Go back", next: "ivy", free: true, tag: null, setFlag: "stoleStone" }]
       },
-      leave: {
-        text: "You walk out past the wall that shouldn't have a wall. Ivy doesn't stop you. She just says, \"It'll be here.\" The road comes back. It doesn't feel like a road anymore.",
-        choices: [
-          { label: "Keep walking", next: "ending", free: false },
-          { label: "Turn back", next: "room", free: true, tag: null }
-        ]
-      },
       morning: {
         getText: function() {
           if (state.flags.isSick) {
@@ -596,8 +572,6 @@
             }
             return "While you were asleep: you cough through the night. You feel weak. You have 2 actions today.";
           }
-          
-          if (state.day >= 30) return "Thirty days. The road outside the wall is clear. It is time to leave. You can stay, or you can go.";
           
           let t = "While you were asleep: bread outside your door. ";
           if (state.flags.stoleStone) t = "While you were asleep: the step outside your door is bare. No bread today. The dust has settled.";
@@ -621,83 +595,25 @@
           return t;
         },
         choices: [
-          { label: "Eat it", next: "new_day", free: true, tag: null, requiresDay: false },
-          { label: "Save it", next: "new_day", free: true, tag: null, setFlag: "hasBread", requiresDay: false },
-          { label: "Go and thank her", next: "ivy", free: true, tag: null, requiresDay: false },
-          { label: "Walk past the wall forever", next: "ending", free: true, tag: "leave", requiresDay: 30 }
+          { label: "Eat it", next: "new_day", free: true, tag: null },
+          { label: "Save it", next: "new_day", free: true, tag: null, setFlag: "hasBread" },
+          { label: "Go and thank her", next: "ivy", free: true, tag: null }
         ]
       },
       new_day: {
         text: "The light is different. You are awake.",
         choices: [{ label: "Get up", next: "room", free: true, tag: null }]
-      },
-      // THE ULTIMATE ENDING ENGINE
-      ending: {
-        getText: function() {
-          let t = "The road comes back. It is a real road now. You walk until the wall is gone.\n\n";
-          
-          if (state.flags.hasCompass) {
-            t += "You are the Explorer.\n\nYou hold the brass compass. It is pointing back the way you came. You don't follow it. You keep walking. But you know that as long as you have it, you will never truly be lost. The world is wide, and you have the map.";
-          } else if (state.flags.stoleStone) {
-            t += "You are the Thief.\n\nYour pocket is heavy with the grey stone. You took a day from Ivy, and you carry it with you. It ticks softly. You don't know if it is keeping time or wasting it. You walk faster. The road is cold.";
-          } else if (state.flags.birdFed) {
-            t += "You are the Keeper.\n\nYou look back at the leaning tree. The bird is there, sitting on the branch. It doesn't follow you. But it knows your name. You left the key in the drawer. You left the room exactly as you found it. You are ready to go.";
-          } else {
-            t += "You are the Ghost.\n\nYou didn't leave a mark. You didn't solve the mystery. You just stayed in the room, read a book, watched the rain, and slept. You are leaving now, and the house will not remember you. That's okay. It was just somewhere.";
-          }
-          
-          t += "\n\nYou leave the coat in the cart. Someone else will need it.";
-          t += "\n\nSOMEWHERE is a place you were. It will remember you.";
-          return t;
-        },
-        choices: [
-          { label: "Leave a note for the next person", next: "write_note", free: true, tag: null },
-          { label: "Erase your memory and begin again", next: "room", free: true, tag: null, isReset: true }
-        ]
-      },
-      write_note: {
-        getText: function() {
-          return "You take a piece of paper and a pencil from your pocket. You write a message for whoever comes next. You slide it under the mattress.";
-        },
-        choices: [
-          { label: "Finish writing", next: "ending", free: true, tag: null, saveNote: true }
-        ]
       }
     };
 
     function show() {
       const scene = scenes[state.sceneId];
 
-      if (state.sceneId === "ending") {
-        document.getElementById("actions").textContent = "The End.";
-      } else {
-        document.getElementById("actions").textContent = "Day " + state.day + " — Actions left: " + state.actionsLeft;
-      }
-
+      document.getElementById("actions").textContent = "Day " + state.day + " — Actions left: " + state.actionsLeft;
       document.getElementById("text").textContent = scene.getText ? scene.getText() : scene.text;
 
       const box = document.getElementById("choices");
       box.innerHTML = ""; 
-
-      if (state.sceneId === "write_note") {
-        const textarea = document.createElement("textarea");
-        textarea.id = "note-input";
-        textarea.rows = 4;
-        textarea.placeholder = "Write your message here...";
-        box.appendChild(textarea);
-        
-        const saveBtn = document.createElement("button");
-        saveBtn.className = "choice";
-        saveBtn.innerHTML = "Slide it under the mattress";
-        saveBtn.onclick = function() {
-          state.legacyNote = document.getElementById("note-input").value;
-          state.sceneId = "ending";
-          save();
-          show();
-        };
-        box.appendChild(saveBtn);
-        return;
-      }
 
       if (state.sceneId === "new_day") {
         state.actionsLeft = state.flags.isSick ? 2 : 3;
@@ -707,7 +623,7 @@
         rollDailyEvent(); 
       }
 
-      if (state.actionsLeft <= 0 && state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "dream" && state.sceneId !== "ending" && state.sceneId !== "write_note" && state.sceneId !== "porch" && state.sceneId !== "porch_sit") {
+      if (state.actionsLeft <= 0 && state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "dream" && state.sceneId !== "porch" && state.sceneId !== "porch_sit") {
         const sleepBtn = document.createElement("button");
         sleepBtn.className = "choice";
         sleepBtn.innerHTML = "Sleep <span class='tag'>rest</span>";
@@ -724,7 +640,6 @@
 
       scene.choices.forEach(function (choice) {
         if (choice.requiresFlag && !state.flags[choice.requiresFlag]) return;
-        if (choice.requiresDay && state.day < choice.requiresDay) return;
         if (choice.requiresWeather && state.weather !== choice.requiresWeather) return;
         if (choice.requiresFlag === "notSickYet" && state.flags.isSick) return;
         
@@ -749,11 +664,6 @@
         button.innerHTML = choice.label + tagHtml;
         
         button.onclick = function () { 
-          if (choice.isReset) {
-            resetGame();
-            return;
-          }
-          
           if (!choice.free) state.actionsLeft--;
           if (choice.setFlag) state.flags[choice.setFlag] = true; 
           if (choice.clearFlag) state.flags[choice.clearFlag] = false;
@@ -765,7 +675,7 @@
         box.appendChild(button);
       });
 
-      if (state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "walking" && state.sceneId !== "dream" && state.sceneId !== "ending" && state.sceneId !== "write_note" && state.sceneId !== "porch" && state.sceneId !== "porch_sit") {
+      if (state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "dream" && state.sceneId !== "porch" && state.sceneId !== "porch_sit") {
         const sleepBtn = document.createElement("button");
         sleepBtn.className = "choice";
         sleepBtn.innerHTML = "Sleep early <span class='tag'>rest</span>";
