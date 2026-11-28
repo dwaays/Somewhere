@@ -65,6 +65,14 @@
   </div>
 
   <script>
+    // --- THE FOUNDERS ---
+    // When someone pays, you add their name to this list!
+    const founders = [
+      "Daniel Botchway",
+      "S.",
+      "The one who fed the bird"
+    ];
+
     let state = {
       day: 1,
       actionsLeft: 3,
@@ -119,7 +127,6 @@
           return t;
         },
         choices: [
-          // NEW: Look at the pin
           { label: "Look closely at the pin", next: "room_pin", free: true, tag: "look" },
           { label: "Look at the clean paint", next: "paint", free: true, tag: "look" },
           { label: "Look under the mattress", next: "mattress", free: true, tag: "look" },
@@ -172,10 +179,29 @@
         choices: [
           { label: "Look at the tree", next: "yard_tree", free: true, tag: "look" },
           { label: "Look at the bird", next: "yard_bird", free: true, tag: "look" },
+          // NEW: The Founder's Wall
+          { label: "Look at the stone wall", next: "founder_wall", free: true, tag: "look" },
           { label: "Pick up the feather", next: "yard", free: false, setFlag: "foundFeather" },
           { label: "Approach the man with the cart", next: "yard_cart", free: false },
           { label: "Go to the old stone well", next: "well", free: false },
           { label: "Go back inside", next: "room", free: true, tag: null }
+        ]
+      },
+      // NEW: Founder's Wall Logic
+      founder_wall: {
+        getText: function() {
+          let t = "A low stone wall runs along the edge of the yard. Names are carved into it. Some are deep. Some are barely there.\n\n";
+          
+          // This loop reads the list of founders at the top of the code
+          founders.forEach(function(name) {
+            t += "— " + name + "\n";
+          });
+          
+          t += "\nThe stone is cold, but the names feel warm.";
+          return t;
+        },
+        choices: [
+          { label: "Go back", next: "yard", free: true, tag: null }
         ]
       },
       yard_tree: {
@@ -236,13 +262,11 @@
         choices: [
           { label: "Trade the feather for a coin", next: "cart_trade", free: true, requiresFlag: "foundFeather", tag: "talk" },
           { label: "Ask him what he's selling", next: "cart_talk", free: true, tag: "talk" },
-          // NEW: Ask about the coat
           { label: "Ask about the coat in the cart", next: "cart_coat", free: true, tag: "talk" },
           { label: "Look closely at the cart", next: "cart_look", free: true, tag: "look" },
           { label: "Walk away", next: "yard", free: true, tag: null }
         ]
       },
-      // NEW: Cart Man Coat Scene
       cart_coat: {
         text: "\"It's yours,\" the man says. \"Or it will be. Everything in the cart is waiting for someone to leave it behind. That's what I do. I wait for the things people forget.\"",
         choices: [{ label: "Go back", next: "yard_cart", free: true, tag: null }]
@@ -299,13 +323,11 @@
         },
         choices: [
           { label: "Ask her about the room", next: "ivy_room", free: true, tag: "talk", setFlag: "metIvy" },
-          // NEW: Ask about the stones
           { label: "Ask about the stones on the mantelpiece", next: "ivy_stones", free: true, requiresFlag: "metIvy", tag: "talk" },
           { label: "Look around her house", next: "ivy_house", free: true, tag: "look" },
           { label: "Go back", next: "room", free: true, tag: null }
         ]
       },
-      // NEW: Ivy Stones Scene
       ivy_stones: {
         text: "\"One for every year I've been here,\" Ivy says. \"Or every year I've been waiting. I forget which.\" She touches one. \"They don't get heavier. They just get older.\"",
         choices: [{ label: "Go back", next: "ivy", free: true, tag: null }]
