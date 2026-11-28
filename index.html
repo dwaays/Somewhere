@@ -60,7 +60,6 @@
   <p id="text"></p>
   <div id="choices"></div>
 
-  <!-- The Founder Link. It won't reload the page anymore. -->
   <div id="support">
     <a href="javascript:void(0)">Become a Founder</a>
   </div>
@@ -199,7 +198,8 @@
           return t;
         },
         choices: [
-          { label: "Ask him what he's selling", next: "cart_talk", free: false, tag: "talk" },
+          // FIXED: Talking is now free
+          { label: "Ask him what he's selling", next: "cart_talk", free: true, tag: "talk" },
           { label: "Look closely at the cart", next: "cart_look", free: true, tag: "look" },
           { label: "Walk away", next: "yard", free: true, tag: null }
         ]
@@ -259,7 +259,6 @@
               "That's the whole point of the place.\"",
         choices: [{ label: "Go back", next: "ivy", free: true, tag: null }]
       },
-      // NEW: Ivy's House scene
       ivy_house: {
         text: "A single chair by a cold fireplace. On the mantelpiece, a row of smooth grey stones. There are twelve of them. The room smells like old smoke and rain.",
         choices: [{ label: "Go back", next: "ivy", free: true, tag: null }]
