@@ -42,6 +42,17 @@
       font-size: 13px;
       font-style: italic;
     }
+    /* NEW: Styling for the Support link */
+    #support {
+      margin-top: 60px;
+      text-align: center;
+      font-size: 13px;
+    }
+    #support a {
+      color: #6a6a6a;
+      text-decoration: none;
+      border-bottom: 1px dotted #6a6a6a;
+    }
   </style>
 </head>
 <body>
@@ -49,6 +60,11 @@
   <p id="actions"></p>
   <p id="text"></p>
   <div id="choices"></div>
+
+  <!-- NEW: The Founder / Support Link -->
+  <div id="support">
+    <a href="#" target="_blank">Become a Founder</a>
+  </div>
 
   <script>
     let state = {
@@ -146,6 +162,7 @@
           { label: "Look at the bird on the tree", next: "yard_bird", free: true, tag: "look" },
           { label: "Pick up the feather", next: "yard", free: false, setFlag: "foundFeather" },
           { label: "Approach the man with the cart", next: "yard_cart", free: false },
+          { label: "Go to the old stone well", next: "well", free: false },
           { label: "Go back inside", next: "room", free: true, tag: null }
         ]
       },
@@ -195,6 +212,34 @@
       cart_look: {
         text: "Inside the cart is a hairbrush, a broken pocket watch, and a coat that looks exactly like yours, but older.",
         choices: [{ label: "Go back", next: "yard_cart", free: true, tag: null }]
+      },
+      // NEW: The Well
+      well: {
+        getText: function() {
+          let t = "An old stone well sits at the edge of the yard. The rope is gone. You can't see the bottom.";
+          if (state.flags.droppedCoin) {
+            t += " You can't hear the coin hit the water. You never did.";
+          }
+          return t;
+        },
+        choices: [
+          { label: "Look down into the well", next: "well_look", free: true, tag: "look" },
+          { label: "Shout your name into it", next: "well_shout", free: false, setFlag: "shoutedName" },
+          { label: "Drop a coin in", next: "well_coin", free: false, requiresFlag: "hasCoin", setFlag: "droppedCoin" },
+          { label: "Go back", next: "yard", free: true, tag: null }
+        ]
+      },
+      well_look: {
+        text: "It smells like wet stone and deep earth. The water is a long way down. You can see a pale circle of it, reflecting the sky.",
+        choices: [{ label: "Go back", next: "well", free: true, tag: null }]
+      },
+      well_shout: {
+        text: "You shout your name. The well doesn't echo it back. The silence that follows is very long.",
+        choices: [{ label: "Go back", next: "well", free: true, tag: null }]
+      },
+      well_coin: {
+        text: "The coin falls for a long time. You never hear it hit the water. You wait, but the sound doesn't come.",
+        choices: [{ label: "Go back", next: "well", free: true, tag: null }]
       },
       ivy: {
         getText: function() {
@@ -291,7 +336,6 @@
       }
 
       scene.choices.forEach(function (choice) {
-        // NEW: Skip this choice if it requires a flag the player doesn't have
         if (choice.requiresFlag && !state.flags[choice.requiresFlag]) {
           return;
         }
@@ -314,7 +358,6 @@
           if (choice.setFlag) {
             state.flags[choice.setFlag] = true; 
           }
-          // NEW: Allow choices to remove a flag (like eating the bread)
           if (choice.clearFlag) {
             state.flags[choice.clearFlag] = false;
           }
