@@ -102,13 +102,33 @@
           return t;
         },
         choices: [
-          { label: "Look at the square of clean paint", next: "paint", free: true },
-          { label: "Look under the mattress", next: "mattress", free: true },
+          { label: "Look at the clean paint", next: "paint", free: true, tag: "look" },
+          { label: "Look under the mattress", next: "mattress", free: true, tag: "look" },
           { label: "Open the window", next: "window", free: false },
           { label: "Go see Ivy", next: "ivy", free: false },
           { label: "Go out to the yard", next: "yard", free: false },
           { label: "Walk out past the wall", next: "leave", free: false }
         ]
+      },
+      paint: {
+        text: "The paint is brighter than the rest of the wall. " +
+              "Someone lived here long enough for the wall to fade " +
+              "around their picture.",
+        choices: [{ label: "Go back", next: "room", free: true, tag: null }]
+      },
+      mattress: {
+        text: "A note, in handwriting that isn't yours. " +
+              "\"The room is yours now. Feed the bird. " +
+              "Don't trust the man with the cart. — S.\"",
+        choices: [
+          { label: "Keep the note", next: "room", free: true, tag: null, setFlag: "sawNote" },
+          { label: "Leave it", next: "room", free: true, tag: null }
+        ]
+      },
+      window: {
+        text: "The window sticks, then gives. Rain, and past it, " +
+              "the wall that shouldn't be there. Ivy's light is on.",
+        choices: [{ label: "Go back", next: "room", free: true, tag: null }]
       },
       yard: {
         getText: function() {
@@ -119,34 +139,37 @@
           return t;
         },
         choices: [
-          { label: "Look at the tree", next: "yard_tree", free: true },
+          { label: "Look at the tree", next: "yard_tree", free: true, tag: "look" },
           { label: "Pick up the feather", next: "yard", free: false, setFlag: "foundFeather" },
-          { label: "Go back inside", next: "room", free: true }
+          { label: "Approach the man with the cart", next: "yard_cart", free: false },
+          { label: "Go back inside", next: "room", free: true, tag: null }
         ]
       },
       yard_tree: {
         text: "The tree has deep cuts in the bark. Someone tried to carve their name here a long time ago. It's half-finished.",
-        choices: [{ label: "Go back", next: "yard", free: true }]
+        choices: [{ label: "Go back", next: "yard", free: true, tag: null }]
       },
-      paint: {
-        text: "The paint is brighter than the rest of the wall. " +
-              "Someone lived here long enough for the wall to fade " +
-              "around their picture.",
-        choices: [{ label: "Go back", next: "room", free: true }]
-      },
-      mattress: {
-        text: "A note, in handwriting that isn't yours. " +
-              "\"The room is yours now. Feed the bird. " +
-              "Don't trust the man with the cart. — S.\"",
+      yard_cart: {
+        getText: function() {
+          let t = "A man is standing by the leaning tree. He has a wooden cart, but there's no horse. The cart is filled with things that look like they belong to other people.";
+          if (state.flags.sawNote) {
+            t += " You remember the note under the mattress. *Don't trust the man with the cart.*";
+          }
+          return t;
+        },
         choices: [
-          { label: "Keep the note", next: "room", free: true, setFlag: "sawNote" },
-          { label: "Leave it", next: "room", free: true }
+          { label: "Ask him what he's selling", next: "cart_talk", free: false, tag: "talk" },
+          { label: "Look closely at the cart", next: "cart_look", free: true, tag: "look" },
+          { label: "Walk away", next: "yard", free: true, tag: null }
         ]
       },
-      window: {
-        text: "The window sticks, then gives. Rain, and past it, " +
-              "the wall that shouldn't be there. Ivy's light is on.",
-        choices: [{ label: "Go back", next: "room", free: true }]
+      cart_talk: {
+        text: "\"I don't sell things,\" the man says. His voice sounds like dry leaves. \"I keep things safe. For people who leave. If you ever leave, I can keep your things safe.\"",
+        choices: [{ label: "Go back", next: "yard_cart", free: true, tag: null }]
+      },
+      cart_look: {
+        text: "Inside the cart is a hairbrush, a broken pocket watch, and a coat that looks exactly like yours, but older.",
+        choices: [{ label: "Go back", next: "yard_cart", free: true, tag: null }]
       },
       ivy: {
         getText: function() {
@@ -157,15 +180,15 @@
           return "Ivy is at her table. She doesn't look up. \"Still here, then?\"";
         },
         choices: [
-          { label: "Ask her about the room", next: "ivy_room", free: true, setFlag: "metIvy" },
-          { label: "Go back", next: "room", free: true }
+          { label: "Ask her about the room", next: "ivy_room", free: true, tag: "talk", setFlag: "metIvy" },
+          { label: "Go back", next: "room", free: true, tag: null }
         ]
       },
       ivy_room: {
         text: "\"That picture was of the last person who had your room. " +
               "They left it behind. People leave things behind here. " +
               "That's the whole point of the place.\"",
-        choices: [{ label: "Go back", next: "room", free: true }]
+        choices: [{ label: "Go back", next: "room", free: true, tag: null }]
       },
       leave: {
         text: "You walk out past the wall that shouldn't have a wall. " +
@@ -173,7 +196,7 @@
               "The road comes back. It doesn't feel like a road anymore.",
         choices: [
           { label: "Keep walking", next: "walking", free: false },
-          { label: "Turn back", next: "room", free: true }
+          { label: "Turn back", next: "room", free: true, tag: null }
         ]
       },
       walking: {
@@ -186,7 +209,7 @@
         text: "The wall is there. The door is open. Ivy doesn't say " +
               "\"I told you.\" She says, \"You left. That's fine. " +
               "That's what makes it yours.\"",
-        choices: [{ label: "Hang something on the pin", next: "room", free: true, setFlag: "hungItem" }]
+        choices: [{ label: "Hang something on the pin", next: "room", free: true, tag: null, setFlag: "hungItem" }]
       },
       morning: {
         getText: function() {
@@ -206,7 +229,7 @@
       },
       new_day: {
         text: "The light is different. You are awake.",
-        choices: [{ label: "Get up", next: "room", free: true }]
+        choices: [{ label: "Get up", next: "room", free: true, tag: null }]
       }
     };
 
@@ -233,7 +256,7 @@
         sleepBtn.innerHTML = "Sleep <span class='tag'>rest</span>";
         sleepBtn.onclick = function() {
           state.day++;
-          state.actionsLeft = 3; // FIXED: Reset actions immediately upon sleeping
+          state.actionsLeft = 3; 
           state.sceneId = "morning";
           save();
           show();
@@ -243,11 +266,13 @@
       }
 
       scene.choices.forEach(function (choice) {
+        const button = document.createElement("button");
+        
+        // NEW TAGGING LOGIC
         let tagHtml = "";
-        // If the choice has a tag (or if it's a normal look/do), add it
         if (choice.tag !== null) {
           let tagText = choice.free ? "look" : "do";
-          if (choice.tag) tagText = choice.tag; // allows custom tags like "rest"
+          if (choice.tag) tagText = choice.tag; 
           tagHtml = " <span class='tag'>" + tagText + "</span>";
         }
         
@@ -272,7 +297,7 @@
         sleepBtn.innerHTML = "Sleep early <span class='tag'>rest</span>";
         sleepBtn.onclick = function() { 
           state.day++;
-          state.actionsLeft = 3; // FIXED: Reset actions immediately upon sleeping
+          state.actionsLeft = 3; 
           state.sceneId = "morning"; 
           save();
           show();
