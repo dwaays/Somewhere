@@ -5,40 +5,192 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Somewhere</title>
 <style>
-body{background:#1a1a1a;color:#e8e4dc;font-family:Georgia,serif;max-width:600px;margin:0 auto;padding:40px 24px;line-height:1.8;font-size:18px}
-#actions{color:#6a6a6a;font-size:14px;font-style:italic;margin-bottom:20px}
+body{background:var(--bg);color:var(--fg);transition:background 2s,color 2s;font-family:Georgia,serif;max-width:600px;margin:0 auto;padding:40px 24px;line-height:1.8;font-size:18px}
+#actions{color:var(--dim);font-size:14px;font-style:italic;margin-bottom:20px}
 #text{margin-bottom:40px;white-space:pre-wrap}
-button.choice{display:block;width:100%;text-align:left;background:none;border:1px solid #3a3a3a;color:#e8e4dc;font-family:inherit;font-size:16px;padding:14px 16px;margin-bottom:10px;border-radius:4px;cursor:pointer}
-button.choice:hover{border-color:#8a8a8a}
-.tag{color:#6a6a6a;font-size:13px;font-style:italic}
+button.choice{display:block;width:100%;text-align:left;background:none;border:1px solid var(--line);color:var(--fg);font-family:inherit;font-size:16px;padding:14px 16px;margin-bottom:10px;border-radius:4px;cursor:pointer}
+button.choice:hover{border-color:var(--dim)}
+.tag{color:var(--dim);font-size:13px;font-style:italic}
 #support{margin-top:60px;text-align:center;font-size:13px}
-#support a{color:#6a6a6a;text-decoration:none;border-bottom:1px dotted #6a6a6a;margin:0 10px}
+#support a{color:var(--dim);text-decoration:none;border-bottom:1px dotted var(--dim);margin:0 10px}
 #start-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;height:60vh;text-align:center}
 #start-screen h1{font-size:32px;font-weight:normal;margin-bottom:10px;letter-spacing:2px}
-#start-screen p{color:#6a6a6a;font-style:italic;margin-bottom:40px}
+#start-screen p{color:var(--dim);font-style:italic;margin-bottom:40px}
 #start-screen button{text-align:center;width:200px}
+
+:root{--bg:#1a1a1a;--fg:#e8e4dc;--dim:#6a6a6a;--line:#3a3a3a}
+@keyframes fadein{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+#text.fade{animation:fadein 1.2s ease}
+#fx{position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:-1;opacity:0;transition:opacity 2s}
+body.fog #fx{opacity:1;background:radial-gradient(ellipse at 30% 40%,rgba(255,255,255,.07),transparent 60%),radial-gradient(ellipse at 75% 70%,rgba(255,255,255,.06),transparent 55%);background-size:160% 160%;animation:drift 50s ease-in-out infinite alternate}
+body.rain #fx{opacity:.09;background:repeating-linear-gradient(100deg,#bcd2f0 0 1px,transparent 1px 13px);animation:rain 2.4s linear infinite}
+@keyframes drift{from{background-position:0 0}to{background-position:100% 60%}}
+@keyframes rain{to{background-position:-26px 260px}}
+@media (prefers-reduced-motion:reduce){#text.fade,body.fog #fx,body.rain #fx{animation:none}}
+
+/* SOMEWHERE — Living World presentation layer */
+:root{
+  color-scheme:dark;
+  --bg:#101512;--fg:#e9e6dc;--dim:#a2a99d;--line:rgba(218,226,207,.17);
+  --accent:#c6ad7c;--accent-soft:rgba(198,173,124,.13);
+  --panel:rgba(20,27,23,.76);--shadow:0 24px 80px rgba(0,0,0,.28);
+}
+*{box-sizing:border-box}
+html{min-height:100%;background:var(--bg);scroll-behavior:smooth}
+body{
+  position:relative;isolation:isolate;max-width:760px;min-height:100vh;
+  margin:0 auto;padding:clamp(22px,5vw,58px) clamp(18px,5vw,42px) 36px;
+  color:var(--fg);font-family:Georgia,"Iowan Old Style","Palatino Linotype",serif;
+  font-size:17px;line-height:1.85;letter-spacing:.005em;
+  background:
+    radial-gradient(ellipse at 50% -15%,rgba(156,174,137,.13),transparent 55%),
+    linear-gradient(180deg,rgba(255,255,255,.012),transparent 38%);
+  transition:background-color 1.8s,color 1.8s;
+}
+body:before,body:after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none}
+body:before{
+  opacity:.18;background-image:
+    radial-gradient(rgba(255,255,255,.14) .55px,transparent .8px);
+  background-size:5px 5px;mask-image:linear-gradient(to bottom,black,transparent 85%);
+}
+body:after{
+  z-index:-1;opacity:.22;
+  background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,.48) 100%);
+}
+#fx{z-index:-1;inset:0;opacity:0;filter:blur(.2px)}
+body.fog #fx{opacity:1;background:
+  radial-gradient(ellipse at 18% 35%,rgba(211,222,218,.13),transparent 48%),
+  radial-gradient(ellipse at 82% 70%,rgba(211,222,218,.10),transparent 52%);
+  background-size:180% 180%;animation:mist-drift 44s ease-in-out infinite alternate}
+body.rain #fx{opacity:.12;background:
+  repeating-linear-gradient(108deg,transparent 0 12px,rgba(184,207,224,.5) 13px,transparent 14px 25px);
+  animation:rain-fall 1.8s linear infinite}
+@keyframes mist-drift{from{background-position:0 0}to{background-position:100% 65%}}
+@keyframes rain-fall{to{background-position:-28px 280px}}
+#start-screen{
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:min(76vh,760px);height:auto;text-align:center;padding:65px 10px 80px;
+}
+#start-screen:before{
+  content:"";position:absolute;left:50%;top:50%;width:min(78vw,470px);aspect-ratio:1;
+  transform:translate(-50%,-54%);border:1px solid rgba(198,173,124,.13);border-radius:50%;
+  box-shadow:0 0 0 26px rgba(198,173,124,.018),0 0 0 58px rgba(198,173,124,.012);
+  pointer-events:none;
+}
+#start-screen:after{
+  content:"";position:absolute;left:50%;top:50%;width:min(56vw,320px);aspect-ratio:1;
+  transform:translate(-50%,-54%);border:1px solid rgba(198,173,124,.09);border-radius:50%;
+  pointer-events:none;
+}
+#start-screen h1{
+  position:relative;margin:0 0 18px;font-size:clamp(39px,9vw,68px);line-height:1.08;
+  font-weight:normal;letter-spacing:.24em;text-indent:.24em;
+  text-shadow:0 8px 40px rgba(0,0,0,.35);
+}
+#start-screen p{position:relative;max-width:330px;margin:0 0 38px;color:var(--dim);
+  font-size:15px;line-height:1.9;font-style:italic;letter-spacing:.04em}
+#start-screen .intro-kicker{position:relative;margin-bottom:22px;color:var(--accent);
+  font:10px/1.5 system-ui,sans-serif;letter-spacing:.28em;text-transform:uppercase}
+#start-screen .intro-rule{position:relative;width:42px;height:1px;margin:0 0 28px;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent)}
+button.choice{
+  position:relative;display:block;width:100%;min-height:54px;margin:0 0 11px;padding:15px 18px;
+  border:1px solid var(--line);border-radius:3px;background:rgba(255,255,255,.018);
+  color:var(--fg);font:16px/1.55 Georgia,serif;text-align:left;cursor:pointer;
+  transition:border-color .25s,background .25s,transform .25s,box-shadow .25s;
+  -webkit-tap-highlight-color:transparent;
+}
+button.choice:hover{border-color:rgba(198,173,124,.58);background:var(--accent-soft);transform:translateY(-1px)}
+button.choice:active{transform:translateY(0)}
+button.choice:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+#start-screen button.choice{width:min(240px,80vw);min-height:54px;text-align:center;
+  border-color:rgba(198,173,124,.48);background:linear-gradient(135deg,rgba(198,173,124,.16),rgba(198,173,124,.045));
+  text-align:center;letter-spacing:.08em}
+#start-screen button.choice:after{content:" →";color:var(--accent);padding-left:8px}
+#game-ui{animation:arrive .8s ease both}
+@keyframes arrive{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#world-header{display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:0 0 18px;margin:0 0 32px;border-bottom:1px solid var(--line)}
+#world-brand{font:11px/1.4 system-ui,sans-serif;letter-spacing:.25em;color:var(--accent)}
+#world-motto{font-size:12px;font-style:italic;color:var(--dim);text-align:right}
+#world-status{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 24px}
+.world-chip{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;
+  border:1px solid var(--line);border-radius:99px;color:var(--dim);
+  font:10px/1.4 system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase}
+.world-chip:before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);opacity:.8}
+#actions{margin:0 0 18px;color:var(--accent);font:11px/1.5 system-ui,sans-serif;
+  letter-spacing:.16em;text-transform:uppercase}
+#text{
+  position:relative;min-height:100px;margin:0 0 32px;padding:0 0 4px;
+  white-space:pre-wrap;font-size:clamp(17px,2.8vw,19px);line-height:1.95;
+  text-wrap:pretty;
+}
+#text.fade{animation:fadein .85s ease}
+.tag{display:inline-block;margin-left:7px;color:var(--dim);font:10px/1.5 system-ui,sans-serif;
+  letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+#choices{display:grid;gap:0}
+#support{
+  margin:55px 0 0;padding:20px 0 0;border-top:1px solid var(--line);
+  text-align:center;font:11px/2 system-ui,sans-serif;letter-spacing:.035em;color:var(--dim)
+}
+#support a{display:inline-block;margin:4px 9px;color:var(--dim);text-decoration:none;
+  border-bottom:1px dotted rgba(162,169,157,.38);transition:color .2s,border-color .2s}
+#support a:hover{color:var(--fg);border-color:var(--accent)}
+#dev{padding-top:15px;border-top:1px dashed var(--line)}
+#dev a{color:#c69b83}
+#save-status{min-height:18px;margin-top:10px;color:var(--dim);font-size:10px;letter-spacing:.06em}
+#world-footer{margin:35px 0 0;text-align:center;color:rgba(162,169,157,.55);
+  font:9px/1.8 system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+@media(min-width:700px){
+  body{padding-top:48px}
+  #text{padding:8px 20px}
+  #choices{padding:0 20px}
+}
+@media(max-width:420px){
+  body{font-size:16px;padding-top:20px}
+  #world-header{margin-bottom:25px}
+  #world-motto{max-width:130px}
+  #text{line-height:1.85}
+  button.choice{font-size:15px;padding:14px 15px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;
+    animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
 </style>
 </head>
 <body>
+<div id="fx"></div>
 <div id="start-screen">
+  <div class="intro-kicker">A place beyond the map</div>
   <h1>SOMEWHERE</h1>
-  <p>A quiet text game.<br>Three actions a day.<br>It remembers.</p>
+  <div class="intro-rule"></div>
+  <p>A quiet world.<br>Three actions a day.<br>And the things that remain.</p>
   <button class="choice" onclick="beginGame()">Begin</button>
 </div>
 <div id="game-ui" style="display:none">
-  <p id="actions"></p><p id="text"></p><div id="choices"></div>
+  <header id="world-header"><div id="world-brand">SOMEWHERE</div><div id="world-motto">A world that remembers</div></header>
+  <div id="world-status" aria-live="polite"><span class="world-chip" id="day-chip">Day 1</span><span class="world-chip" id="season-chip">Spring</span><span class="world-chip" id="weather-chip">Clear</span></div>
+  <p id="actions" aria-live="polite"></p><p id="text"></p><div id="choices"></div>
 </div>
 <div id="support" style="display:none">
   <a href="https://myhappr.com/somewheregame" target="_blank">Become a Founder</a>
   <a href="javascript:void(0)" onclick="exportSave()">Export</a>
   <a href="javascript:void(0)" onclick="importSave()">Import</a>
   <a href="javascript:void(0)" onclick="resetGame()">Erase Memory</a>
+  <div style="margin-top:14px">
+    <a id="looklink" href="javascript:void(0)" onclick="cycleTheme()">Look: Seasons</a>
+    <a id="soundlink" href="javascript:void(0)" onclick="toggleSound()">Sound: off</a>
+  </div>
+  <div id="save-status" role="status" aria-live="polite"></div>
   <div id="dev" style="display:none;margin-top:24px">
     <a href="javascript:void(0)" onclick="devSkip()">Skip to tomorrow</a>
     <a href="javascript:void(0)" onclick="devJump()">Jump to day…</a>
     <a href="javascript:void(0)" onclick="devRefill()">Refill actions</a>
   </div>
 </div>
+<div id="world-footer" style="display:none">Somewhere · Leave a little light behind</div>
 
 <script>
 const founders = ["Daniel Botchway", "S.", "The one who fed the bird"];
@@ -49,25 +201,72 @@ function freshState() {
 }
 let state = freshState();
 
-function save() { state.lastPlayedAt = Date.now(); localStorage.setItem("somewhere_save", JSON.stringify(state)); }
+function save() {
+  state.lastPlayedAt = Date.now();
+  try {
+    const key = "somewhere_save", previous = localStorage.getItem(key);
+    if (previous) localStorage.setItem("somewhere_save_backup", previous);
+    localStorage.setItem(key, JSON.stringify(state));
+    const status = document.getElementById("save-status");
+    if (status) status.textContent = "Your memory is safe on this device.";
+    return true;
+  } catch (err) {
+    const status = document.getElementById("save-status");
+    if (status) status.textContent = "This browser could not save. Please export your memory.";
+    return false;
+  }
+}
 function load() {
-  const saved = localStorage.getItem("somewhere_save");
-  if (saved) {
-    state = Object.assign(freshState(), JSON.parse(saved));
-    for (const k in START_FLAGS) if (state.flags[k] === undefined) state.flags[k] = true;
+  let saved = null, recovered = false;
+  try {
+    saved = localStorage.getItem("somewhere_save");
+    if (!saved) saved = localStorage.getItem("somewhere_save_backup");
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (!parsed || typeof parsed.day !== "number" || !parsed.flags || typeof parsed.flags !== "object") throw new Error("Invalid save");
+      state = Object.assign(freshState(), parsed);
+      state.flags = Object.assign({}, START_FLAGS, parsed.flags);
+      state.history = Array.isArray(parsed.history) ? parsed.history : [];
+      state.myTraces = Array.isArray(parsed.myTraces) ? parsed.myTraces : [];
+      if (!Number.isFinite(state.actionsLeft)) state.actionsLeft = 3;
+      if (!Number.isFinite(state.day) || state.day < 1) state.day = 1;
+      recovered = !localStorage.getItem("somewhere_save");
+    }
+  } catch (err) {
+    try {
+      const backup = localStorage.getItem("somewhere_save_backup");
+      if (backup) {
+        const parsed = JSON.parse(backup);
+        if (parsed && typeof parsed.day === "number" && parsed.flags) {
+          state = Object.assign(freshState(), parsed);
+          state.flags = Object.assign({}, START_FLAGS, parsed.flags);
+          state.history = Array.isArray(parsed.history) ? parsed.history : [];
+          state.myTraces = Array.isArray(parsed.myTraces) ? parsed.myTraces : [];
+          recovered = true;
+        }
+      }
+    } catch (backupError) {}
+  }
+  if (recovered) {
+    const status = document.getElementById("save-status");
+    if (status) status.textContent = "Your previous memory was recovered from a backup.";
+    save();
   }
 }
 function beginGame() {
   document.getElementById("start-screen").style.display = "none";
   document.getElementById("game-ui").style.display = "block";
   document.getElementById("support").style.display = "block";
-  if (new URLSearchParams(location.search).get("dev") === "1") document.getElementById("dev").style.display = "block";
+  document.getElementById("world-footer").style.display = "block";
+  DEV = new URLSearchParams(location.search).get("dev") === "1";
+  if (DEV) document.getElementById("dev").style.display = "block";
   load(); rollWeather(); rollDailyEvent(); checkTime(); show();
   setInterval(function () { if (checkTime()) show(); }, 60000);
 }
 function resetGame() {
   if (confirm("Erase your memory of this place? You will start again at Day 1.")) {
     localStorage.removeItem("somewhere_save");
+    localStorage.removeItem("somewhere_save_backup");
     state = freshState(); save(); location.reload();
   }
 }
@@ -128,12 +327,18 @@ function importSave() {
   if (!c) return;
   try {
     const x = JSON.parse(decodeURIComponent(escape(atob(c.trim()))));
-    if (typeof x.day !== "number" || !x.flags) throw 0;
-    localStorage.setItem("somewhere_save", JSON.stringify(Object.assign(freshState(), x)));
+    if (!x || typeof x.day !== "number" || x.day < 1 || !x.flags || typeof x.flags !== "object" || !Array.isArray(x.history)) throw 0;
+    const imported = Object.assign(freshState(), x);
+    imported.flags = Object.assign({}, START_FLAGS, x.flags);
+    imported.history = x.history.slice(-5000);
+    imported.myTraces = Array.isArray(x.myTraces) ? x.myTraces.slice(-100) : [];
+    localStorage.setItem("somewhere_save_backup", localStorage.getItem("somewhere_save") || "");
+    localStorage.setItem("somewhere_save", JSON.stringify(imported));
     location.reload();
   } catch (e) { alert("That code didn't work."); }
 }
-// Test mode: open the game with ?dev=1 on the end of the link
+// Local test convenience only: ?dev=1 is NOT authentication or a security boundary.
+// Keep this static developer panel free of private data and server-side privileges.
 function devSkip() { state.devOffset = (state.devOffset || 0) + 1; startNewDay(1); show(); }
 function devJump() {
   const n = parseInt(prompt("Jump to which day?"), 10);
@@ -171,6 +376,97 @@ function leaveTrace(obj) {
   if (state.myTraces.length > 30) state.myTraces.shift();
   state.flags.traceDay = state.day;
   writeJournal("I left " + TRACE_OBJS[obj] + " " + TRACE_PLACES[place] + ".");
+}
+// ---- Look and sound. Preferences live apart from the save, so earned looks survive Erase Memory.
+let DEV = false;
+let prefs = { sound: 0, theme: "default", unlocks: [] };
+try { prefs = Object.assign(prefs, JSON.parse(localStorage.getItem("somewhere_prefs") || "{}")); } catch (e) {}
+function savePrefs() { try { localStorage.setItem("somewhere_prefs", JSON.stringify(prefs)); } catch (e) {} }
+let soundOn = !!prefs.sound, audioCtx = null, ambient = null, ambientFor = "";
+const THEME_NAMES = { default: "Seasons", dawn: "Dawn", parchment: "Parchment", midnight: "Midnight" };
+const THEMES = {
+  dawn: { bg: "#241b1c", fg: "#f2e4d8", dim: "#8f7a72", line: "#4a3a3a" },
+  parchment: { bg: "#e8dec6", fg: "#2a2418", dim: "#85795f", line: "#b9ab8b" },
+  midnight: { bg: "#0b0e15", fg: "#cdd5e6", dim: "#5a6478", line: "#252c3a" }
+};
+const UNLOCK_RULES = {
+  dawn: function () { return state.day >= 7; },
+  parchment: function () { return !!state.flags.ywDone; },
+  midnight: function () { return !!state.flags.endingSeen; }
+};
+function availableThemes() { return ["default"].concat(DEV ? Object.keys(UNLOCK_RULES) : prefs.unlocks); }
+function checkUnlocks() {
+  let msg = "";
+  for (const k in UNLOCK_RULES) {
+    if (prefs.unlocks.indexOf(k) < 0 && UNLOCK_RULES[k]()) {
+      prefs.unlocks.push(k);
+      msg = "A new look has been unlocked: " + THEME_NAMES[k] + ". You can change it at the bottom of the page.";
+    }
+  }
+  if (msg) savePrefs();
+  return msg;
+}
+function cycleTheme() {
+  const a = availableThemes();
+  prefs.theme = a[(a.indexOf(prefs.theme) + 1) % a.length];
+  savePrefs(); applyAtmosphere();
+}
+function applyAtmosphere() {
+  const st = document.documentElement.style, w = state.weather;
+  let th = THEMES[prefs.theme];
+  if (!th) {
+    const b = { Spring: ["#1a1d1a", "#e8e4dc"], Summer: ["#201d17", "#ece4d4"], Autumn: ["#1f1a16", "#e8ddd0"], Winter: ["#171a20", "#e0e4ea"] }[getSeason()];
+    th = { bg: w === "rain" ? "#14181d" : w === "fog" ? "#222325" : b[0], fg: b[1], dim: "#6a6a6a", line: "#3a3a3a" };
+  }
+  st.setProperty("--bg", th.bg); st.setProperty("--fg", th.fg); st.setProperty("--dim", th.dim); st.setProperty("--line", th.line);
+  document.body.className = w;
+  const a = document.getElementById("looklink"), b2 = document.getElementById("soundlink");
+  if (a) a.textContent = "Look: " + (THEME_NAMES[prefs.theme] || "Seasons");
+  if (b2) b2.textContent = "Sound: " + (soundOn ? "on" : "off");
+  if (soundOn && audioCtx && ambientFor !== w) startAmbient();
+}
+function initAudio() {
+  try {
+    if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false; audioCtx = new AC(); }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return true;
+  } catch (e) { return false; }
+}
+function stopAmbient() { if (ambient) { ambient.stop(); ambient = null; } ambientFor = ""; }
+function startAmbient() {
+  stopAmbient();
+  if (!soundOn || !initAudio()) return;
+  const w = state.weather, len = audioCtx.sampleRate * 2, buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate), d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) { const x = Math.random() * 2 - 1; last = (last + 0.02 * x) / 1.02; d[i] = w === "rain" ? x * 0.4 : last * 3.5; }
+  const src = audioCtx.createBufferSource(); src.buffer = buf; src.loop = true;
+  const f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+  f.type = w === "rain" ? "highpass" : "lowpass";
+  f.frequency.value = w === "rain" ? 900 : w === "fog" ? 260 : 420;
+  g.gain.value = w === "rain" ? 0.06 : 0.05;
+  src.connect(f); f.connect(g); g.connect(audioCtx.destination); src.start();
+  ambient = { stop: function () { g.gain.setTargetAtTime(0, audioCtx.currentTime, 0.3); setTimeout(function () { try { src.stop(); } catch (e) {} }, 900); } };
+  ambientFor = w;
+}
+function tone(freq, t, dur, vol) {
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = "sine"; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t + dur + 0.05);
+}
+function tick() { if (audioCtx) tone(196, audioCtx.currentTime, 0.25, 0.04); }
+function playMusicBox() {
+  if (!soundOn || !audioCtx) return;
+  const t = audioCtx.currentTime;
+  [523.25, 659.25 * 1.015, 587.33, 493.88 * 0.985, 523.25, 392 * 1.02].forEach(function (f, i) { tone(f, t + i * 0.5, 1.4, 0.05); });
+}
+function toggleSound() {
+  soundOn = !soundOn; prefs.sound = soundOn ? 1 : 0; savePrefs();
+  if (soundOn) { if (initAudio()) { startAmbient(); tick(); } else { soundOn = false; prefs.sound = 0; savePrefs(); } }
+  else stopAmbient();
+  applyAtmosphere();
 }
 function copyCard() {
   const mine = state.history.filter(function (e) { return e.indexOf("Day " + state.day + ":") === 0; }).pop();
@@ -713,11 +1009,23 @@ function show() {
   if (state.dayOver && !state.sceneId.startsWith("night_")) state.sceneId = "day_end";
   const scene = scenes[state.sceneId];
   document.getElementById("actions").textContent =
-    state.sceneId === "day_end" ? "Day " + state.day : "Day " + state.day + " — Actions left: " + state.actionsLeft;
+    state.sceneId === "day_end" ? "Day " + state.day + " · The day is complete" : "Day " + state.day + " · Actions left: " + state.actionsLeft;
+  const dayChip = document.getElementById("day-chip");
+  const seasonChip = document.getElementById("season-chip");
+  const weatherChip = document.getElementById("weather-chip");
+  if (dayChip) dayChip.textContent = "Day " + state.day;
+  if (seasonChip) seasonChip.textContent = getSeason();
+  if (weatherChip) weatherChip.textContent = state.weather === "clear" ? "Clear skies" : state.weather;
   let txt = scene.getText ? scene.getText() : scene.text;
   if (TRACE_IDX[state.sceneId]) txt += traceText(state.sceneId);
   if (state.sceneId !== "morning") state.foundNote = "";
-  document.getElementById("text").textContent = txt;
+  const unlockMsg = checkUnlocks();
+  if (unlockMsg) txt += "\n\n" + unlockMsg;
+  const te = document.getElementById("text");
+  te.textContent = txt;
+  te.classList.remove("fade"); void te.offsetWidth; te.classList.add("fade");
+  applyAtmosphere();
+  if (state.sceneId === "music_box") playMusicBox();
 
   const box = document.getElementById("choices");
   box.innerHTML = "";
@@ -726,7 +1034,7 @@ function show() {
   function sleepButton(label) {
     const b = document.createElement("button");
     b.className = "choice";
-    b.innerHTML = label + " <span class='tag'>rest</span>";
+    b.textContent = label; const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = "rest"; b.appendChild(tag);
     b.onclick = sleep;
     box.appendChild(b);
   }
@@ -750,11 +1058,13 @@ function show() {
     if (choice.tag !== null) {
       tagHtml = " <span class='tag'>" + (choice.tag || (choice.free ? "look" : "do")) + "</span>";
     }
-    button.innerHTML = choice.label + tagHtml;
+    button.textContent = choice.label;
+    if (tagHtml) { const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = choice.tag || (choice.free ? "look" : "do"); button.appendChild(tag); }
     button.onclick = function () {
       if (!choice.free) state.actionsLeft--;
       if (choice.setFlag) state.flags[choice.setFlag] = true;
       if (choice.clearFlag) state.flags[choice.clearFlag] = false;
+      if (soundOn) { initAudio(); if (!ambient) startAmbient(); tick(); }
       if (choice.onAction) choice.onAction();
       state.sceneId = typeof choice.next === "function" ? choice.next() : choice.next;
       save(); show();
@@ -764,6 +1074,7 @@ function show() {
 
   if (canSleep) sleepButton(out ? "Sleep" : "Sleep early");
 }
+applyAtmosphere();
 </script>
 </body>
 </html>
