@@ -136,10 +136,14 @@
           if (state.flags.foundFeather) {
             t += " The feather you found is still stuck in the bark of the tree.";
           }
+          if (state.flags.birdFed) {
+             t += " The bird is still perched on the low branch.";
+          }
           return t;
         },
         choices: [
           { label: "Look at the tree", next: "yard_tree", free: true, tag: "look" },
+          { label: "Look at the bird on the tree", next: "yard_bird", free: true, tag: "look" },
           { label: "Pick up the feather", next: "yard", free: false, setFlag: "foundFeather" },
           { label: "Approach the man with the cart", next: "yard_cart", free: false },
           { label: "Go back inside", next: "room", free: true, tag: null }
@@ -148,6 +152,27 @@
       yard_tree: {
         text: "The tree has deep cuts in the bark. Someone tried to carve their name here a long time ago. It's half-finished.",
         choices: [{ label: "Go back", next: "yard", free: true, tag: null }]
+      },
+      yard_bird: {
+        getText: function() {
+          let t = "A small brown bird sits on a low branch of the leaning tree. It's watching you.";
+          if (state.flags.hasBread && !state.flags.birdFed) {
+            t += " It keeps looking at the bread in your hand.";
+          }
+          if (state.flags.birdFed) {
+            t += " It chirps softly. It remembers you.";
+          }
+          return t;
+        },
+        choices: [
+          { label: "Feed it the bread", next: "bird_fed", free: false, requiresFlag: "hasBread" },
+          { label: "Just watch it", next: "yard", free: true, tag: "look" },
+          { label: "Go back", next: "yard", free: true, tag: null }
+        ]
+      },
+      bird_fed: {
+        text: "You crumble the bread on the branch. The bird hops down and eats. It doesn't fly away when you move. It just stays.",
+        choices: [{ label: "Go back", next: "yard", free: true, tag: null, setFlag: "birdFed", clearFlag: "hasBread" }]
       },
       yard_cart: {
         getText: function() {
@@ -223,7 +248,7 @@
         },
         choices: [
           { label: "Eat it", next: "new_day", free: true, tag: null },
-          { label: "Save it", next: "new_day", free: true, tag: null },
+          { label: "Save it", next: "new_day", free: true, tag: null, setFlag: "hasBread" },
           { label: "Go and thank her", next: "ivy", free: true, tag: null }
         ]
       },
@@ -266,9 +291,13 @@
       }
 
       scene.choices.forEach(function (choice) {
+        // NEW: Skip this choice if it requires a flag the player doesn't have
+        if (choice.requiresFlag && !state.flags[choice.requiresFlag]) {
+          return;
+        }
+
         const button = document.createElement("button");
         
-        // NEW TAGGING LOGIC
         let tagHtml = "";
         if (choice.tag !== null) {
           let tagText = choice.free ? "look" : "do";
@@ -284,6 +313,10 @@
           }
           if (choice.setFlag) {
             state.flags[choice.setFlag] = true; 
+          }
+          // NEW: Allow choices to remove a flag (like eating the bread)
+          if (choice.clearFlag) {
+            state.flags[choice.clearFlag] = false;
           }
           state.sceneId = choice.next; 
           save(); 
