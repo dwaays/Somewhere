@@ -216,6 +216,19 @@
     }
 
     function sleep() {
+      // NEW: If they have a plant, sleeping makes it grow
+      if (state.flags.gardenPlanted) {
+        if (state.flags.gardenWatered) {
+          state.flags.gardenGrowth = (state.flags.gardenGrowth || 0) + 1;
+          state.flags.gardenWatered = false; // It needs water again
+        } else {
+          // If not watered, it might die
+          if (Math.random() < 0.5) {
+            state.flags.gardenDead = true;
+          }
+        }
+      }
+
       if (Math.random() < 0.2) {
         state.sceneId = "night_wake";
       } else {
@@ -258,7 +271,6 @@
           { label: "Go out to the yard", next: "yard", free: false }
         ]
       },
-      // NEW: The Music Box
       music_box: {
         text: "You open the lid and turn the little brass key. A soft, haunting melody begins to play. It sounds like a lullaby, but the notes are slightly off. It makes you feel sleepy and sad at the same time.",
         choices: [{ label: "Close the box", next: "room", free: true, tag: null }]
@@ -461,6 +473,8 @@
           { label: "Look at the tree", next: "yard_tree", free: true, tag: "look" },
           { label: "Look at the bird", next: "yard_bird", free: true, tag: "look" },
           { label: "Look at the stone wall", next: "founder_wall", free: true, tag: "look" },
+          // NEW: The Garden
+          { label: "Look at the patch of dirt", next: "garden", free: true, tag: "look" },
           { label: "Follow the grey hare", next: "hare_secret", free: false, requiresAllFlags: ["birdFed", "stoleStone"] },
           { label: "Go to the ruined library", next: "library", free: false },
           { 
@@ -475,6 +489,48 @@
             requiresFlag: "notSickYet", requiresWeather: "rain" 
           },
           { label: "Go back inside", next: "room", free: true, tag: null }
+        ]
+      },
+      // NEW: The Garden Scene
+      garden: {
+        getText: function() {
+          if (state.flags.gardenDead) {
+            return "The plant is withered and brown. You didn't water it enough. It's dead now.";
+          }
+          if (!state.flags.gardenPlanted) {
+            return "There is a patch of soft, dark dirt near the wall. It looks like good soil for planting.";
+          }
+          
+          // It's planted. Let's check growth.
+          const growth = state.flags.gardenGrowth || 0;
+          let t = "You look at the patch of dirt. ";
+          
+          if (growth === 0) t += "A tiny green sprout has broken through the soil.";
+          else if (growth === 1) t += "The sprout is taller now. It has two small leaves.";
+          else if (growth === 2) t += "The plant has grown a bud. It looks like it will bloom soon.";
+          else t += "A beautiful, pale blue flower is blooming. It sways gently in the wind.";
+          
+          if (!state.flags.gardenWatered) t += " The dirt is dry. It needs water.";
+          else t += " The dirt is damp.";
+          
+          return t;
+        },
+        choices: [
+          { 
+            label: "Plant the seeds", next: "garden", free: false, 
+            requiresFlag: "hasSeeds", setFlag: "gardenPlanted", clearFlag: "hasSeeds", tag: "do",
+            onAction: function() { writeJournal("I planted the seeds Ivy gave me."); }
+          },
+          { 
+            label: "Water the plant", next: "garden", free: false, 
+            requiresFlag: "gardenPlanted", setFlag: "gardenWatered", tag: "do",
+            onAction: function() { writeJournal("I watered the plant."); }
+          },
+          { 
+            label: "Pull the dead plant out", next: "garden", free: false, 
+            requiresFlag: "gardenDead", clearFlag: "gardenDead", clearFlag: "gardenPlanted", tag: "do"
+          },
+          { label: "Go back", next: "yard", free: true, tag: null }
         ]
       },
       catch_cold: {
@@ -664,7 +720,6 @@
           { label: "Walk away", next: "yard", free: true, tag: null }
         ]
       },
-      // NEW: Cart Man and the Photo
       cart_photo: {
         text: "You show him the photograph. He looks at it for a long time. \"That's S.,\" the man says. \"The one who left you the note. He wore that coat. He stood by that tree.\" He hands the photo back. \"He's not coming back.\"",
         choices: [{ 
@@ -692,7 +747,6 @@
         text: "Inside the cart is a hairbrush, a broken pocket watch, and a coat that looks exactly like yours, but older.",
         choices: [{ label: "Go back", next: "yard_cart", free: true, tag: null }]
       },
-      // NEW: Inside the Cart
       cart_inside: {
         text: "You pull yourself up into the back of the cart. It is much deeper than it looks from the outside. The things people left behind are piled high. It smells like rain and old wood.",
         choices: [
@@ -782,6 +836,7 @@
         choices: [
           { label: "Ask her about the room", next: "ivy_room", free: true, tag: "talk", setFlag: "metIvy", onAction: function() { writeJournal("I met Ivy. She has been expecting me."); } },
           { label: "Ask her for medicine", next: "ivy_cure", free: true, tag: "talk", requiresFlag: "isSick" },
+          { label: "Ask for something to plant", next: "ivy_seeds", free: true, tag: "talk", requiresFlag: "metIvy" },
           { label: "Show her the photograph", next: "ivy_photo", free: true, requiresFlag: "openedDrawer", tag: "talk" },
           { label: "Ask about the bird", next: "ivy_bird", free: true, tag: "talk" },
           { label: "Ask about the man with the cart", next: "ivy_cart", free: true, tag: "talk" },
@@ -790,7 +845,23 @@
           { label: "Go back", next: "room", free: true, tag: null }
         ]
       },
-      // NEW: Ivy and the Photo
+      // NEW: Ivy gives seeds
+      ivy_seeds: {
+        getText: function() {
+          if (state.flags.hasSeeds || state.flags.gardenPlanted || state.flags.gardenDead) {
+            return "Ivy shakes her head. \"I only had the one packet. You'll have to make do.\"";
+          }
+          return "Ivy reaches into a small wooden box and pulls out a paper packet. \"Here. Seeds. For the yard. The dirt is good, if you water it. It takes time, though. Days.\"";
+        },
+        choices: [
+          { 
+            label: "Take the seeds", next: "ivy", free: true, tag: null, 
+            requiresFlag: "notHasSeedsYet", setFlag: "hasSeeds", clearFlag: "notHasSeedsYet",
+            onAction: function() { writeJournal("Ivy gave me a packet of seeds for the yard."); }
+          },
+          { label: "Go back", next: "ivy", free: true, tag: null }
+        ]
+      },
       ivy_photo: {
         text: "You show Ivy the photograph. She stops breathing for a moment. \"That's S.,\" she says quietly. \"I wondered where he went. He stood by that tree for hours. Then one day, he just walked past the wall and didn't come back.\" She hands the photo back.",
         choices: [{ 
@@ -864,6 +935,12 @@
             t += "\n\nThe morning is unusually quiet. You don't hear the bird.";
           }
           
+          // NEW: The Garden Morning Report
+          if (state.flags.gardenPlanted && !state.flags.gardenDead) {
+            if (state.flags.gardenGrowth >= 3) t += "\n\nThrough the window, you can see the pale blue flower has bloomed.";
+            else t += "\n\nThrough the window, you can see your plant is still growing.";
+          }
+          
           t += "\n\nIt is " + getSeason() + ".";
           
           return t;
@@ -911,6 +988,7 @@
         if (choice.requiresWeather && state.weather !== choice.requiresWeather) return;
         if (choice.requiresFlag === "notSickYet" && state.flags.isSick) return;
         if (choice.requiresFlag === "notMusicBoxYet" && state.flags.hasMusicBox) return;
+        if (choice.requiresFlag === "notHasSeedsYet" && (state.flags.hasSeeds || state.flags.gardenPlanted || state.flags.gardenDead)) return;
         if (choice.requiresDay && state.day < choice.requiresDay) return;
         
         if (choice.requiresAllFlags) {
