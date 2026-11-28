@@ -15,27 +15,11 @@
       line-height: 1.8;
       font-size: 18px;
     }
-    #top-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 20px;
-    }
     #actions {
       color: #6a6a6a;
       font-size: 14px;
       font-style: italic;
-    }
-    #thoughts-btn {
-      background: none;
-      border: none;
-      color: #8a8a8a;
-      font-family: inherit;
-      font-size: 14px;
-      font-style: italic;
-      cursor: pointer;
-      text-decoration: underline;
-      padding: 0;
+      margin-bottom: 20px;
     }
     #text { 
       margin-bottom: 40px; 
@@ -118,12 +102,7 @@
   </div>
 
   <div id="game-ui" style="display: none;">
-    <!-- NEW: Top bar with Thoughts button -->
-    <div id="top-bar">
-      <p id="actions"></p>
-      <button id="thoughts-btn" onclick="showThoughts()">Gather your thoughts</button>
-    </div>
-    
+    <p id="actions"></p>
     <p id="text"></p>
     <div id="choices"></div>
   </div>
@@ -211,57 +190,6 @@
       if (roll < 0.3) state.weather = "rain";
       else if (roll < 0.5) state.weather = "fog";
       else state.weather = "clear";
-    }
-
-    // NEW: The Thought System to help confused players
-    function showThoughts() {
-      const textBox = document.getElementById("text");
-      const choicesBox = document.getElementById("choices");
-      
-      let thoughts = "You pause for a moment and gather your thoughts.\n\n";
-      
-      if (state.flags.sawNote && !state.flags.birdFed) {
-        thoughts += "• The note said to feed the bird. I should look for it in the yard.\n";
-      }
-      if (state.flags.hasBread && !state.flags.birdFed) {
-        thoughts += "• I have bread in my pocket. The bird might want it.\n";
-      }
-      if (state.flags.foundFeather && !state.flags.hasCoin) {
-        thoughts += "• I found a feather. The man with the cart might want to trade for it.\n";
-      }
-      if (state.flags.hasCoin) {
-        thoughts += "• I have a coin. I could throw it in the well.\n";
-      }
-      if (state.flags.birdFed && !state.flags.hasKey) {
-        thoughts += "• The bird left something shiny on the branch. I should take it.\n";
-      }
-      if (state.flags.hasKey && !state.flags.openedDrawer) {
-        thoughts += "• I have a key. It might open the locked drawer in my room.\n";
-      }
-      if (state.flags.openedDrawer && !state.flags.checkedPhoto) {
-        thoughts += "• I found a photograph of the tree when it was straight. I should look at it near the tree.\n";
-      }
-      if (state.flags.metIvy && !state.flags.stoleStone) {
-        thoughts += "• Ivy has smooth grey stones on her mantelpiece. I wonder what they are.\n";
-      }
-      if (state.flags.stoleStone && !state.flags.birdFed) {
-        thoughts += "• I took one of Ivy's stones. The air feels heavier today.\n";
-      }
-      
-      if (thoughts === "You pause for a moment and gather your thoughts.\n\n") {
-        thoughts += "• I don't know what to do. I should explore the room, the yard, or talk to Ivy.\n";
-      }
-
-      thoughts += "\nThe thoughts fade.";
-      
-      textBox.textContent = thoughts;
-      choicesBox.innerHTML = "";
-      
-      const backBtn = document.createElement("button");
-      backBtn.className = "choice";
-      backBtn.innerHTML = "Return to the moment";
-      backBtn.onclick = function() { show(); };
-      choicesBox.appendChild(backBtn);
     }
 
     const scenes = {
@@ -564,6 +492,7 @@
         text: "The coin falls for a long time. You never hear it hit the water. You wait, but the sound doesn't come.",
         choices: [{ label: "Go back", next: "well", free: true, tag: null }]
       },
+      // NEW: The Ivy Dialogue Tree
       ivy: {
         getText: function() {
           if (!state.flags.metIvy) return "Ivy opens the door. She is holding a lamp she doesn't need. \"You're late,\" she says, like she's been expecting you for years.";
@@ -572,10 +501,20 @@
         },
         choices: [
           { label: "Ask her about the room", next: "ivy_room", free: true, tag: "talk", setFlag: "metIvy" },
+          { label: "Ask about the bird", next: "ivy_bird", free: true, tag: "talk" },
+          { label: "Ask about the man with the cart", next: "ivy_cart", free: true, tag: "talk" },
           { label: "Ask about the stones on the mantelpiece", next: "ivy_stones", free: true, requiresFlag: "metIvy", tag: "talk" },
           { label: "Look around her house", next: "ivy_house", free: true, tag: "look" },
           { label: "Go back", next: "room", free: true, tag: null }
         ]
+      },
+      ivy_bird: {
+        text: "\"The bird?\" Ivy laughs. It's a dry sound. \"It's been here longer than I have. It doesn't want bread. It wants attention. But the bread doesn't hurt.\"",
+        choices: [{ label: "Go back", next: "ivy", free: true, tag: null }]
+      },
+      ivy_cart: {
+        text: "\"The man with the cart keeps what people leave behind. He doesn't steal. He just... waits. Don't give him anything you want back.\"",
+        choices: [{ label: "Go back", next: "ivy", free: true, tag: null }]
       },
       ivy_stones: {
         text: "\"One for every year I've been here,\" Ivy says. \"Or every year I've been waiting. I forget which.\" She touches one. \"They don't get heavier. They just get older.\"",
