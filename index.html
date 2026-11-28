@@ -117,7 +117,7 @@
       weather: "clear",
       dailyEvent: "none",
       sickDays: 0,
-      history: [] // NEW: The Journal Memory
+      history: []
     };
 
     function save() {
@@ -135,7 +135,7 @@
         if (!state.weather) state.weather = "clear";
         if (!state.dailyEvent) state.dailyEvent = "none";
         if (!state.sickDays) state.sickDays = 0;
-        if (!state.history) state.history = []; // Load the journal
+        if (!state.history) state.history = [];
       }
     }
 
@@ -177,11 +177,35 @@
       }
     }
 
+    // NEW: The Season Engine
+    function getSeason() {
+      const dayInCycle = ((state.day - 1) % 28) + 1;
+      if (dayInCycle <= 7) return "Spring";
+      if (dayInCycle <= 14) return "Summer";
+      if (dayInCycle <= 21) return "Autumn";
+      return "Winter";
+    }
+
     function rollWeather() {
+      const season = getSeason();
       const roll = Math.random();
-      if (roll < 0.3) state.weather = "rain";
-      else if (roll < 0.5) state.weather = "fog";
-      else state.weather = "clear";
+      
+      if (season === "Winter") {
+        if (roll < 0.6) state.weather = "rain"; // Snow/Freezing rain
+        else state.weather = "fog";
+      } else if (season === "Summer") {
+        if (roll < 0.7) state.weather = "clear";
+        else state.weather = "fog";
+      } else if (season === "Autumn") {
+        if (roll < 0.4) state.weather = "rain";
+        else if (roll < 0.6) state.weather = "fog";
+        else state.weather = "clear";
+      } else {
+        // Spring
+        if (roll < 0.3) state.weather = "rain";
+        else if (roll < 0.5) state.weather = "fog";
+        else state.weather = "clear";
+      }
     }
 
     function rollDailyEvent() {
@@ -193,9 +217,7 @@
       else state.dailyEvent = "none";
     }
 
-    // NEW: Function to write in the journal
     function writeJournal(text) {
-      // Check if it's already written so we don't spam the journal
       const entry = "Day " + state.day + ": " + text;
       if (!state.history.includes(entry)) {
         state.history.push(entry);
@@ -263,12 +285,10 @@
         text: "A crooked wooden shelf is nailed to the wall. There is a book from a previous resident, and a blank journal with your name on it.",
         choices: [
           { label: "Read the old book", next: "book_read_1", free: true, tag: "read" },
-          // NEW: The Journal Choice
           { label: "Read your own journal", next: "journal", free: true, tag: "read" },
           { label: "Go back", next: "room", free: true, tag: null }
         ]
       },
-      // NEW: The Journal Scene
       journal: {
         getText: function() {
           if (state.history.length === 0) {
@@ -344,21 +364,30 @@
       },
       yard: {
         getText: function() {
+          const season = getSeason();
           let t = "The yard is mostly mud. ";
           
+          if (season === "Winter") {
+            t = "The yard is frozen solid. The mud is hard as stone. Frost clings to the tree. ";
+          } else if (season === "Autumn") {
+            t = "The yard is covered in dead brown leaves. The wind is cold. ";
+          } else if (season === "Summer") {
+            t = "The yard is dry and cracked from the heat. The tree looks tired. ";
+          }
+          
           if (state.weather === "rain" || state.dailyEvent === "storm") {
-            t += "The mud is deep and sucks at your shoes. The rain is freezing. ";
+            t += "The rain is freezing. ";
             if (!state.flags.isSick) {
               t += "You start to shiver. If you stay out here too long, you might get sick.";
             }
           }
           
           if (state.weather === "fog") t += "The fog is so thick you can barely see the tree. ";
-          t += "The wall with the door is behind you.";
+          t += " The wall with the door is behind you.";
           
           if (state.flags.foundFeather) t += " The feather you found is still stuck in the bark of the tree.";
           if (state.flags.birdFed && state.dailyEvent !== "silent_bird") t += " The bird is still perched on the low branch.";
-          if (state.flags.birdFed && state.flags.stoleStone) t += "\n\nA grey hare sits at the edge of the mud. It is perfectly still. It is watching you.";
+          if (state.flags.birdFed && state.flags.stoleStone) t += "\n\nA grey hare sits at the edge of the yard. It is perfectly still. It is watching you.";
           if (state.dailyEvent === "gift") t += "\n\nSomeone has left a small, tied bundle of dried flowers on the porch step.";
           
           return t;
@@ -461,7 +490,14 @@
       },
       yard_tree: {
         getText: function() {
+          const season = getSeason();
           let t = "The tree has deep cuts in the bark. Someone tried to carve their name here a long time ago. It's half-finished.";
+          
+          if (season === "Winter") t += " It is completely bare. The branches look like broken fingers.";
+          else if (season === "Autumn") t += " Most of the leaves have fallen.";
+          else if (season === "Summer") t += " The leaves are dark green and thick.";
+          else t += " Small green buds are starting to appear.";
+          
           if (state.flags.openedDrawer) t += " You think about the photograph in your pocket.";
           return t;
         },
@@ -491,14 +527,8 @@
           return t;
         },
         choices: [
-          { 
-            label: "Feed it the bread", next: "bird_fed", free: false, 
-            requiresFlag: "hasBread" 
-          },
-          { 
-            label: "Take the shiny thing", next: "take_key", free: false, 
-            requiresFlag: "birdFed" 
-          },
+          { label: "Feed it the bread", next: "bird_fed", free: false, requiresFlag: "hasBread" },
+          { label: "Take the shiny thing", next: "take_key", free: false, requiresFlag: "birdFed" },
           { label: "Just watch it", next: "yard", free: true, tag: "look" },
           { label: "Go back", next: "yard", free: true, tag: null }
         ]
@@ -528,10 +558,7 @@
           return t;
         },
         choices: [
-          { 
-            label: "Trade the feather for a coin", next: "cart_trade", free: true, 
-            requiresFlag: "foundFeather", tag: "talk" 
-          },
+          { label: "Trade the feather for a coin", next: "cart_trade", free: true, requiresFlag: "foundFeather", tag: "talk" },
           { label: "Ask him what he's selling", next: "cart_talk", free: true, tag: "talk" },
           { label: "Ask about the coat in the cart", next: "cart_coat", free: true, tag: "talk" },
           { label: "Look closely at the cart", next: "cart_look", free: true, tag: "look" },
@@ -560,17 +587,16 @@
       },
       well: {
         getText: function() {
-          let t = "An old stone well sits at the edge of the yard. The rope is gone. You can't see the bottom.";
+          let t = "An old stone well sits at the edge of the yard. ";
+          if (getSeason() === "Winter") t += "The stones are frosted over. Ice has formed around the rim. ";
+          t += "The rope is gone. You can't see the bottom.";
           if (state.flags.droppedCoin) t += " You can't hear the coin hit the water. You never did.";
           return t;
         },
         choices: [
           { label: "Look down into the well", next: "well_look", free: true, tag: "look" },
           { label: "Shout your name into it", next: "well_shout", free: false, setFlag: "shoutedName" },
-          { 
-            label: "Drop a coin in", next: "well_coin", free: false, 
-            requiresFlag: "hasCoin", setFlag: "droppedCoin", clearFlag: "hasCoin" 
-          },
+          { label: "Drop a coin in", next: "well_coin", free: false, requiresFlag: "hasCoin", setFlag: "droppedCoin", clearFlag: "hasCoin" },
           { label: "Go back", next: "yard", free: true, tag: null }
         ]
       },
@@ -594,17 +620,20 @@
       },
       ivy: {
         getText: function() {
-          if (!state.flags.metIvy) return "Ivy opens the door. She is holding a lamp she doesn't need. \"You're late,\" she says, like she's been expecting you for years.";
-          if (state.flags.isSick) return "Ivy looks at you. \"You're pale. You've been standing in the rain, haven't you?\"";
-          if (state.flags.stoleStone) return "Ivy is at her table. She doesn't look up. \"You took a day. I hope you needed it.\"";
-          return "Ivy is at her table. She doesn't look up. \"Still here, then?\"";
+          const season = getSeason();
+          let t = "";
+          if (!state.flags.metIvy) t = "Ivy opens the door. She is holding a lamp she doesn't need. \"You're late,\" she says, like she's been expecting you for years.";
+          else if (state.flags.isSick) t = "Ivy looks at you. \"You're pale. You've been standing in the rain, haven't you?\"";
+          else if (state.flags.stoleStone) t = "Ivy is at her table. She doesn't look up. \"You took a day. I hope you needed it.\"";
+          else {
+            t = "Ivy is at her table. She doesn't look up. \"Still here, then?\"";
+            if (season === "Winter") t += " The room is very cold. She is wrapped in a heavy blanket.";
+            if (season === "Summer") t += " Her window is open. You can hear the insects outside.";
+          }
+          return t;
         },
         choices: [
-          { 
-            label: "Ask her about the room", next: "ivy_room", free: true, tag: "talk", 
-            setFlag: "metIvy",
-            onAction: function() { writeJournal("I met Ivy. She has been expecting me."); }
-          },
+          { label: "Ask her about the room", next: "ivy_room", free: true, tag: "talk", setFlag: "metIvy", onAction: function() { writeJournal("I met Ivy. She has been expecting me."); } },
           { label: "Ask her for medicine", next: "ivy_cure", free: true, tag: "talk", requiresFlag: "isSick" },
           { label: "Ask about the bird", next: "ivy_bird", free: true, tag: "talk" },
           { label: "Ask about the man with the cart", next: "ivy_cart", free: true, tag: "talk" },
@@ -615,13 +644,7 @@
       },
       ivy_cure: {
         text: "Ivy nods. She goes to the fireplace and mixes some dried leaves and dark powder into a cup. \"Drink this. It tastes like the bottom of a well, but it will clear your chest.\"",
-        choices: [
-          { 
-            label: "Drink the tea", next: "room", free: true, tag: null, 
-            clearFlag: "isSick",
-            onAction: function() { writeJournal("Ivy cured my cold with a bitter tea."); }
-          }
-        ]
+        choices: [{ label: "Drink the tea", next: "room", free: true, tag: null, clearFlag: "isSick", onAction: function() { writeJournal("Ivy cured my cold with a bitter tea."); } }]
       },
       ivy_bird: {
         text: "\"The bird?\" Ivy laughs. It's a dry sound. \"It's been here longer than I have. It doesn't want bread. It wants attention. But the bread doesn't hurt.\"",
@@ -648,11 +671,7 @@
       },
       ivy_house_take: {
         text: "You put a smooth grey stone in your pocket. It is heavier than it looks. When you look back, Ivy is watching you. She doesn't stop you.",
-        choices: [{ 
-          label: "Go back", next: "ivy", free: true, tag: null, 
-          setFlag: "stoleStone",
-          onAction: function() { writeJournal("I stole a grey stone from Ivy's mantelpiece. She watched me do it."); }
-        }]
+        choices: [{ label: "Go back", next: "ivy", free: true, tag: null, setFlag: "stoleStone", onAction: function() { writeJournal("I stole a grey stone from Ivy's mantelpiece. She watched me do it."); } }]
       },
       morning: {
         getText: function() {
@@ -688,6 +707,9 @@
           if (state.dailyEvent === "silent_bird") {
             t += "\n\nThe morning is unusually quiet. You don't hear the bird.";
           }
+          
+          // Add the season to the morning report
+          t += "\n\nIt is " + getSeason() + ".";
           
           return t;
         },
@@ -765,7 +787,6 @@
           if (choice.setFlag) state.flags[choice.setFlag] = true; 
           if (choice.clearFlag) state.flags[choice.clearFlag] = false;
           
-          // NEW: Execute the journal writing if the choice has it
           if (choice.onAction) {
             choice.onAction();
           }
