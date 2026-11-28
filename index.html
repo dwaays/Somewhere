@@ -56,7 +56,6 @@
       border-bottom: 1px dotted #6a6a6a;
       margin: 0 10px;
     }
-    /* NEW: Start Screen Styling */
     #start-screen {
       display: flex;
       flex-direction: column;
@@ -80,18 +79,29 @@
       text-align: center;
       width: 200px;
     }
+    /* NEW: Styling for the note input */
+    #note-input {
+      width: 100%;
+      background: #2a2a2a;
+      border: 1px solid #3a3a3a;
+      color: #e8e4dc;
+      font-family: Georgia, serif;
+      font-size: 16px;
+      padding: 10px;
+      margin-bottom: 10px;
+      border-radius: 4px;
+      resize: none;
+    }
   </style>
 </head>
 <body>
 
-  <!-- The Start Screen -->
   <div id="start-screen">
     <h1>SOMEWHERE</h1>
     <p>A quiet text game.<br>Three actions a day.<br>It remembers.</p>
     <button onclick="beginGame()">Begin</button>
   </div>
 
-  <!-- The Game UI (Hidden until you click Begin) -->
   <div id="game-ui" style="display: none;">
     <p id="actions"></p>
     <p id="text"></p>
@@ -116,7 +126,8 @@
       lastPlayedAt: Date.now(),
       sceneId: "room",
       flags: {},
-      daysAway: 0
+      daysAway: 0,
+      legacyNote: null // NEW: Holds the note from the previous playthrough
     };
 
     function save() {
@@ -131,6 +142,7 @@
         if (!state.flags) state.flags = {};
         if (!state.actionsLeft) state.actionsLeft = 3;
         if (!state.daysAway) state.daysAway = 0;
+        if (state.legacyNote === undefined) state.legacyNote = null;
       }
     }
 
@@ -146,7 +158,17 @@
 
     function resetGame() {
       if (confirm("Erase your memory of this place?")) {
+        // We do NOT delete the save yet if we want to keep the legacy note.
+        // Actually, the legacy note is stored inside the save.
+        // Let's preserve it before resetting.
+        const note = state.legacyNote;
         localStorage.removeItem("somewhere_save");
+        
+        state = {
+          day: 1, actionsLeft: 3, lastPlayedAt: Date.now(),
+          sceneId: "room", flags: {}, daysAway: 0, legacyNote: note
+        };
+        save();
         location.reload();
       }
     }
@@ -248,8 +270,14 @@
         text: "The paint is brighter than the rest of the wall. Someone lived here long enough for the wall to fade around their picture.",
         choices: [{ label: "Go back", next: "room", free: true, tag: null }]
       },
+      // NEW: The Mattress handles the Trace System
       mattress: {
-        text: "A note, in handwriting that isn't yours. \"The room is yours now. Feed the bird. Don't trust the man with the cart. — S.\"",
+        getText: function() {
+          if (state.legacyNote) {
+            return "A note, in handwriting that is strangely familiar. It says:\n\n\"" + state.legacyNote + "\"";
+          }
+          return "A note, in handwriting that isn't yours. \"The room is yours now. Feed the bird. Don't trust the man with the cart. — S.\"";
+        },
         choices: [
           { label: "Keep the note", next: "room", free: true, tag: null, setFlag: "sawNote" },
           { label: "Leave it", next: "room", free: true, tag: null }
@@ -419,10 +447,7 @@
       },
       morning: {
         getText: function() {
-          // NEW: The 7-Day Ending Trigger
-          if (state.day >= 7) {
-            return "Seven days. The road outside the wall is clear. It is time to leave. You can stay, or you can go.";
-          }
+          if (state.day >= 7) return "Seven days. The road outside the wall is clear. It is time to leave. You can stay, or you can go.";
           if (state.flags.stoleStone) return "While you were asleep: the step outside your door is bare. No bread today. The dust has settled.";
           if (state.daysAway > 1) return "While you were away: bread outside your door. It is cold now. You were gone " + state.daysAway + " days. The dust has settled on everything you haven't touched.";
           return "While you were asleep: bread outside your door. Still warm. She didn't knock.";
@@ -431,7 +456,6 @@
           { label: "Eat it", next: "new_day", free: true, tag: null, requiresDay: false },
           { label: "Save it", next: "new_day", free: true, tag: null, setFlag: "hasBread", requiresDay: false },
           { label: "Go and thank her", next: "ivy", free: true, tag: null, requiresDay: false },
-          // NEW: The End Trigger
           { label: "Walk past the wall forever", next: "ending", free: true, tag: "leave", requiresDay: 7 }
         ]
       },
@@ -439,24 +463,31 @@
         text: "The light is different. You are awake.",
         choices: [{ label: "Get up", next: "room", free: true, tag: null }]
       },
-      // NEW: THE ENDING
+      // NEW: The Ending allows you to write a note
       ending: {
         getText: function() {
           let t = "The road comes back. It is a real road now. You walk until the wall is gone.\n\n";
           t += "You look back once. You remember the room. ";
-          
           if (state.flags.birdFed) t += "You remember the bird. It is still there, waiting. ";
           if (state.flags.openedDrawer) t += "You remember the photograph, and the person in your coat. ";
           if (state.flags.stoleStone) t += "You remember the day you took. It was a heavy thing. ";
           if (!state.flags.birdFed && !state.flags.openedDrawer) t += "You remember that you never quite settled. ";
-          
           t += "\n\nYou leave the coat in the cart. Someone else will need it.";
-          t += "\n\nSOMEWHERE is a place you were. It will remember you.\n\n";
-          
+          t += "\n\nSOMEWHERE is a place you were. It will remember you.";
           return t;
         },
         choices: [
+          { label: "Leave a note for the next person", next: "write_note", free: true, tag: null },
           { label: "Erase your memory and begin again", next: "room", free: true, tag: null, isReset: true }
+        ]
+      },
+      // NEW: The Note Writing Scene
+      write_note: {
+        getText: function() {
+          return "You take a piece of paper and a pencil from your pocket. You write a message for whoever comes next. You slide it under the mattress.";
+        },
+        choices: [
+          { label: "Finish writing", next: "ending", free: true, tag: null, saveNote: true }
         ]
       }
     };
@@ -464,7 +495,6 @@
     function show() {
       const scene = scenes[state.sceneId];
 
-      // Check if we are at the end
       if (state.sceneId === "ending") {
         document.getElementById("actions").textContent = "The End.";
       } else {
@@ -478,13 +508,33 @@
       const box = document.getElementById("choices");
       box.innerHTML = ""; 
 
+      // NEW: If we are writing a note, show the text box instead of buttons
+      if (state.sceneId === "write_note") {
+        const textarea = document.createElement("textarea");
+        textarea.id = "note-input";
+        textarea.rows = 4;
+        textarea.placeholder = "Write your message here...";
+        box.appendChild(textarea);
+        
+        const saveBtn = document.createElement("button");
+        saveBtn.innerHTML = "Slide it under the mattress";
+        saveBtn.onclick = function() {
+          state.legacyNote = document.getElementById("note-input").value;
+          state.sceneId = "ending";
+          save();
+          show();
+        };
+        box.appendChild(saveBtn);
+        return;
+      }
+
       if (state.sceneId === "new_day") {
         state.actionsLeft = 3;
         state.daysAway = 0; 
         document.getElementById("actions").textContent = "Day " + state.day + " — Actions left: 3";
       }
 
-      if (state.actionsLeft <= 0 && state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "dream" && state.sceneId !== "ending") {
+      if (state.actionsLeft <= 0 && state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "dream" && state.sceneId !== "ending" && state.sceneId !== "write_note") {
         const sleepBtn = document.createElement("button");
         sleepBtn.innerHTML = "Sleep <span class='tag'>rest</span>";
         sleepBtn.onclick = function() {
@@ -502,7 +552,6 @@
         if (choice.requiresFlag && !state.flags[choice.requiresFlag]) {
           return;
         }
-        // NEW: Check if a choice requires a specific day
         if (choice.requiresDay && state.day < choice.requiresDay) {
           return;
         }
@@ -540,7 +589,7 @@
         box.appendChild(button);
       });
 
-      if (state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "walking" && state.sceneId !== "dream" && state.sceneId !== "ending") {
+      if (state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "walking" && state.sceneId !== "dream" && state.sceneId !== "ending" && state.sceneId !== "write_note") {
         const sleepBtn = document.createElement("button");
         sleepBtn.innerHTML = "Sleep early <span class='tag'>rest</span>";
         sleepBtn.onclick = function() { 
