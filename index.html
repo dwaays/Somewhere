@@ -102,6 +102,30 @@
           return t;
         },
         choices: [
+          { label: "Go out to the yard", next: "yard", free: false })
+        ]
+      },
+      yard: {
+        getText: function() {
+          let t = "The yard is mostly mud and a single tree that leans too far to the left. The wall with the door is behind you.";
+          // The memory rule: if they did something before, add a line at the end.
+          if (state.flags.foundFeather) {
+            t += " The feather you found is still stuck in the bark of the tree.";
+          }
+          return t;
+        },
+        choices: [
+          { label: "Look at the tree", next: "yard_tree", free: true },
+          { label: "Pick up the feather", next: "yard", free: false, setFlag: "foundFeather" },
+          { label: "Go back inside", next: "room", free: true }
+        ]
+      },
+      
+      yard_tree: {
+        text: "The tree has deep cuts in the bark. Someone tried to carve their name here a long time ago. It's half-finished.",
+        choices: [{ label: "Go back", next: "yard", free: true }]
+      },
+        choices: [
           { label: "Look at the square of clean paint", next: "paint", free: true },
           { label: "Look under the mattress", next: "mattress", free: true },
           { label: "Open the window", next: "window", free: false },
