@@ -168,6 +168,8 @@ function sleep() {
 const C = (label, next, free, tag, x) => Object.assign({ label: label, next: next, free: free, tag: tag }, x || {});
 const back = (n) => C("Go back", n, true, null);
 const J = (t) => ({ onAction: function () { writeJournal(t); } });
+// Book-world progress: marks the stage, remembers which day it happened, writes the journal
+const Y = (flags, j) => ({ onAction: function () { flags.forEach(function (k) { state.flags[k] = true; }); state.flags.ywDay = state.day; writeJournal(j); } });
 
 const scenes = {
   room: {
@@ -180,6 +182,8 @@ const scenes = {
       t += f.hasStoneHidden ? " A loose floorboard sits slightly ajar." : " One of the floorboards looks loose.";
       if (f.hasBook) t += "\n\nYou have a book from the library.";
       if (f.hasMusicBox) t += "\n\nA small wooden music box sits on the windowsill.";
+      if (f.ywMark === "traced") t += "\n\nA faint yellow pattern has begun to creep across the wall behind the bed frame. It was not there before.";
+      if (f.ywMark === "peeled") t += "\n\nA long strip of yellow paper has curled off the wall, though your wall was never papered.";
       if (state.day >= 5 && !f.note2) t += "\n\nA folded paper lies on the floor, just inside the door.";
       if (state.day >= 30 && !f.endingSeen) t += "\n\nSomething is different about the stone wall today. You can feel it from here.";
       if (f.isSick) t += "\n\nYour chest hurts. Every breath is a shallow rasp. You need to rest or find a cure.";
@@ -353,11 +357,20 @@ const scenes = {
   },
   catch_cold: { text: "You stand in the freezing rain until your clothes are soaked through. It feels good for a moment. Then the shivering starts. You have caught a cold.", choices: [C("Go inside", "room", true, null, { setFlag: "isSick", clearFlag: "notSickYet", onAction: function () { writeJournal("I stood in the freezing rain and caught a cold."); } })] },
   library: {
-    text: "The ruined library is half-collapsed. The roof is gone, and the rain has rotted most of the shelves. But a few books are still dry, sitting on a stone table.",
+    getText: function () {
+      const f = state.flags;
+      let t = "The ruined library is half-collapsed. The roof is gone, and the rain has rotted most of the shelves. But a few books are still dry, sitting on a stone table.";
+      if (f.ywS1 && !f.ywDone && f.ywDay === state.day) t += "\n\nThe yellow book is warm in your hands. It won't open again until tomorrow.";
+      if (f.ywDone) t += "\n\nThe yellow book lies closed on the table. A little of its color has stayed on your fingers.";
+      return t;
+    },
     choices: [
       C("Read 'Frankenstein'", "lib_frank", true, "read"),
       C("Read 'The Yellow Wallpaper'", "lib_yellow", true, "read"),
       C("Read the old poetry book", "lib_poem", true, "read"),
+      C("Step into 'The Yellow Wallpaper'", "yw_1", false, "enter a book", { hideIfFlag: "ywS1" }),
+      C("Go back into the yellow nursery", "yw_2", false, "enter a book", { requiresFlag: "ywS1", hideIfFlag: "ywS2", dayAfter: "ywDay" }),
+      C("Go back into the yellow nursery", "yw_3", false, "enter a book", { requiresFlag: "ywS2", hideIfFlag: "ywDone", dayAfter: "ywDay" }),
       C("Take 'Frankenstein' back to your room", "library", false, undefined, { requiresFlag: "notBookYet", setFlag: "hasBook", clearFlag: "notBookYet", onAction: function () { writeJournal("I borrowed Frankenstein from the ruined library."); } }),
       C("Go back to the yard", "yard", true, null)
     ]
@@ -505,7 +518,7 @@ const scenes = {
         if (s === "Summer") t += " Her window is open. You can hear the insects outside.";
         if (state.day > 25) t = "Ivy is at her table. She looks up when you walk in. \"You've been here a long time now. Longer than most.\"";
       }
-      const e = f.metIvy ? echo([["cured my cold", "You were sick on Day {d}. You looked smaller then."], ["fed the little brown bird", "You fed the bird on Day {d}. It hasn't forgotten."], ["planted the seeds", "You planted my seeds on Day {d}. I watched them from the window."], ["stole a grey stone", "I counted twelve stones on Day {d}. I have counted eleven since."], ["met Ivy", "You first knocked on Day {d}. I was not surprised."]]) : "";
+      const e = f.metIvy ? echo([["went into the yellow book", "You came back from that book on Day {d}. You still have its color on your sleeves."], ["cured my cold", "You were sick on Day {d}. You looked smaller then."], ["fed the little brown bird", "You fed the bird on Day {d}. It hasn't forgotten."], ["planted the seeds", "You planted my seeds on Day {d}. I watched them from the window."], ["stole a grey stone", "I counted twelve stones on Day {d}. I have counted eleven since."], ["met Ivy", "You first knocked on Day {d}. I was not surprised."]]) : "";
       if (e) t += "\n\n\"" + e + "\"";
       return t;
     },
@@ -595,6 +608,27 @@ const scenes = {
     choices: [C("Keep walking", "room", true, null, Object.assign({ setFlag: "endingSeen" }, J("I went through the door in the wall.")))]
   },
   ending_brick: { text: "You step through the door. Brick, close enough to touch. Whatever S. found, it isn't waiting for you yet. The door closes. You will need something that points the way.", choices: [C("Go back", "room", true, null)] },
+  yw_1: {
+    text: "The page opens like a door. The library falls away. You are in a nursery at the top of a house. The windows are barred. The bed is bolted to the floor. The wallpaper is a sickly yellow, and its pattern crawls with no rule you can find.\n\n\"John says I must rest,\" says a voice that is also yours.",
+    choices: [
+      C("Trace the pattern with your finger", "library", true, null, Y(["ywS1", "ywTrace"], "I went into the yellow book. I traced the pattern with my finger.")),
+      C("Look through the barred window", "library", true, null, Y(["ywS1", "ywWindow"], "I went into the yellow book. I looked out through the barred window."))
+    ]
+  },
+  yw_2: {
+    text: "The nursery is darker this time. By night the pattern grows bars of its own, and behind them a woman is stooping, creeping along the wall. She moves when you move. She stops when you stop.\n\n\"It is only the paper,\" says the voice. It doesn't sound sure.",
+    choices: [
+      C("Pull at the paper", "library", true, null, Y(["ywS2", "ywTear"], "I went back into the yellow book. I pulled at the paper.")),
+      C("Sit and watch her until dawn", "library", true, null, Y(["ywS2", "ywWatch"], "I went back into the yellow book. I watched the woman in the wall until dawn."))
+    ]
+  },
+  yw_3: {
+    getText: function () {
+      if (state.flags.ywTear) return "You tear the paper in long strips. She comes through slowly, and she is no one you know, and she has your hands. \"Thank you,\" she says. \"I have been behind it a long time.\" The room fills with yellow dust. When it settles, the nursery is empty, and so is the book.";
+      return "You watch until the window turns grey. At dawn, the woman stops creeping. She turns, and she has your face, and she is smiling the way people smile when they finally stop pretending. She steps back into the pattern. The pattern is still. You understand it will wait for you.";
+    },
+    choices: [C("Close the book", "library", true, null, { onAction: function () { state.flags.ywDone = true; state.flags.ywMark = state.flags.ywTear ? "peeled" : "traced"; state.flags.ywDay = state.day; writeJournal("I went into the yellow book and came back out. Something followed."); } })]
+  },
   new_day: { text: "The light is different. You are awake.", choices: [C("Get up", "room", true, null)] },
   day_end: {
     getText: function () {
@@ -612,7 +646,7 @@ const scenes = {
   }
 };
 
-const NO_SLEEP = ["new_day", "morning", "dream", "porch", "porch_sit", "day_end", "ending_gate", "ending_stay", "ending_leave", "ending_brick"];
+const NO_SLEEP = ["new_day", "morning", "dream", "porch", "porch_sit", "day_end", "yw_1", "yw_2", "yw_3", "ending_gate", "ending_stay", "ending_leave", "ending_brick"];
 
 function show() {
   if (state.dayOver && !state.sceneId.startsWith("night_")) state.sceneId = "day_end";
@@ -639,6 +673,7 @@ function show() {
     const f = state.flags;
     if (choice.requiresFlag && !f[choice.requiresFlag]) return;
     if (choice.hideIfFlag && f[choice.hideIfFlag]) return;
+    if (choice.dayAfter && !(f[choice.dayAfter] < state.day)) return;
     if (out && !choice.free) return;
     if (choice.requiresWeather && state.weather !== choice.requiresWeather) return;
     if (choice.requiresDay && state.day < choice.requiresDay) return;
