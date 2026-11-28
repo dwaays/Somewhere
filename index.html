@@ -127,7 +127,7 @@
       flags: {},
       daysAway: 0,
       legacyNote: null,
-      weather: "clear" // NEW: The Weather
+      weather: "clear"
     };
 
     function save() {
@@ -151,7 +151,6 @@
       document.getElementById("start-screen").style.display = "none";
       document.getElementById("game-ui").style.display = "block";
       document.getElementById("support").style.display = "block";
-      
       load();
       checkTime();
       show();
@@ -161,7 +160,6 @@
       if (confirm("Erase your memory of this place?")) {
         const note = state.legacyNote;
         localStorage.removeItem("somewhere_save");
-        
         state = {
           day: 1, actionsLeft: 3, lastPlayedAt: Date.now(),
           sceneId: "room", flags: {}, daysAway: 0, legacyNote: note, weather: "clear"
@@ -183,12 +181,10 @@
         state.daysAway = diffDays;
         state.actionsLeft = 3;
         state.sceneId = "morning";
-        // Weather changes when time passes
         rollWeather();
       }
     }
 
-    // NEW: The Weather Engine
     function rollWeather() {
       const roll = Math.random();
       if (roll < 0.3) state.weather = "rain";
@@ -199,15 +195,9 @@
     const scenes = {
       room: {
         getText: function() {
-          let t = "One window. A bed with a frame but no mattress. " +
-                  "A pin where a picture used to be, and a square of " +
-                  "unfaded paint around it.";
-          if (state.flags.sawNote) {
-            t += " You know about S. now. The note is still in your pocket.";
-          }
-          if (state.flags.hasKey && !state.flags.openedDrawer) {
-            t += " There is a small locked drawer under the window.";
-          }
+          let t = "One window. A bed with a frame but no mattress. A pin where a picture used to be, and a square of unfaded paint around it.";
+          if (state.flags.sawNote) t += " You know about S. now. The note is still in your pocket.";
+          if (state.flags.hasKey && !state.flags.openedDrawer) t += " There is a small locked drawer under the window.";
           return t;
         },
         choices: [
@@ -218,24 +208,18 @@
           { label: "Sleep on the bed frame", next: "dream", free: false, tag: "sleep" },
           { label: "Open the drawer", next: "drawer_open", free: false, requiresFlag: "hasKey" },
           { label: "Open the window", next: "window", free: false },
-          // NEW: The Porch
           { label: "Sit on the porch", next: "porch", free: true, tag: "look" },
           { label: "Go see Ivy", next: "ivy", free: false },
           { label: "Go out to the yard", next: "yard", free: false },
           { label: "Walk out past the wall", next: "leave", free: false }
         ]
       },
-      // NEW: The Porch Scene
       porch: {
         getText: function() {
           let t = "You sit on the wooden step outside the door. ";
-          if (state.weather === "rain") {
-            t += "It is raining. The water runs off the roof and makes a soft sound in the mud. The tree leans in the wind.";
-          } else if (state.weather === "fog") {
-            t += "The fog is thick. You can't see the tree, or the well, or the wall. The world has been erased. You are just sitting in a white room.";
-          } else {
-            t += "The sun is out. The mud is finally starting to dry. The tree casts a long, crooked shadow.";
-          }
+          if (state.weather === "rain") t += "It is raining. The water runs off the roof and makes a soft sound in the mud. The tree leans in the wind.";
+          else if (state.weather === "fog") t += "The fog is thick. You can't see the tree, or the well, or the wall. The world has been erased. You are just sitting in a white room.";
+          else t += "The sun is out. The mud is finally starting to dry. The tree casts a long, crooked shadow.";
           return t;
         },
         choices: [
@@ -251,22 +235,15 @@
           if (state.weather === "clear") t += "The sun is warm on your face.";
           return t;
         },
-        choices: [
-          { label: "Go back inside", next: "room", free: true, tag: null }
-        ]
+        choices: [{ label: "Go back inside", next: "room", free: true, tag: null }]
       },
       dream: {
         getText: function() {
           let t = "You close your eyes on the wooden frame. The room drops away. You are standing in the yard, but it is summer, and the tree is perfectly straight. ";
-          if (state.flags.stoleStone) {
-            t += "\n\nYour pocket is heavy. You pull out the stone. It is ticking like a watch. You open your hand and it is a small grey bird. It flies away.";
-          } else if (state.flags.openedDrawer) {
-            t += "\n\nSomeone is standing beside the tree. They are wearing your coat. You try to walk toward them, but the mud pulls at your feet. They turn. They have no face.";
-          } else if (state.flags.birdFed) {
-            t += "\n\nThe bird lands on your shoulder. It whispers a word into your ear. You immediately forget what it said, but you know it was your name.";
-          } else {
-            t += "\n\nThere is a door in the middle of the yard, standing by itself. You open it. There is only a brick wall behind it.";
-          }
+          if (state.flags.stoleStone) t += "\n\nYour pocket is heavy. You pull out the stone. It is ticking like a watch. You open your hand and it is a small grey bird. It flies away.";
+          else if (state.flags.openedDrawer) t += "\n\nSomeone is standing beside the tree. They are wearing your coat. You try to walk toward them, but the mud pulls at your feet. They turn. They have no face.";
+          else if (state.flags.birdFed) t += "\n\nThe bird lands on your shoulder. It whispers a word into your ear. You immediately forget what it said, but you know it was your name.";
+          else t += "\n\nThere is a door in the middle of the yard, standing by itself. You open it. There is only a brick wall behind it.";
           t += "\n\nThe dream starts to fray at the edges. It is time to wake up.";
           return t;
         },
@@ -312,9 +289,7 @@
       },
       mattress: {
         getText: function() {
-          if (state.legacyNote) {
-            return "A note, in handwriting that is strangely familiar. It says:\n\n\"" + state.legacyNote + "\"";
-          }
+          if (state.legacyNote) return "A note, in handwriting that is strangely familiar. It says:\n\n\"" + state.legacyNote + "\"";
           return "A note, in handwriting that isn't yours. \"The room is yours now. Feed the bird. Don't trust the man with the cart. — S.\"";
         },
         choices: [
@@ -341,17 +316,43 @@
           
           if (state.flags.foundFeather) t += " The feather you found is still stuck in the bark of the tree.";
           if (state.flags.birdFed) t += " The bird is still perched on the low branch.";
+          
+          // NEW: The Easter Egg Text
+          if (state.flags.birdFed && state.flags.stoleStone) {
+            t += "\n\nA grey hare sits at the edge of the mud. It is perfectly still. It is watching you.";
+          }
           return t;
         },
         choices: [
           { label: "Look at the tree", next: "yard_tree", free: true, tag: "look" },
           { label: "Look at the bird", next: "yard_bird", free: true, tag: "look" },
           { label: "Look at the stone wall", next: "founder_wall", free: true, tag: "look" },
+          // NEW: The Easter Egg Choice
+          { label: "Follow the grey hare", next: "hare_secret", free: false, requiresAllFlags: ["birdFed", "stoleStone"] },
           { label: "Pick up the feather", next: "yard", free: false, setFlag: "foundFeather" },
           { label: "Approach the man with the cart", next: "yard_cart", free: false },
           { label: "Go to the old stone well", next: "well", free: false },
           { label: "Go back inside", next: "room", free: true, tag: null }
         ]
+      },
+      // NEW: The Easter Egg Scene
+      hare_secret: {
+        text: "You follow the hare. It moves slowly, like it wants you to keep up. It leads you behind the leaning tree, to a patch of grass you've never noticed before. There is a small iron door in the ground. It is already open.",
+        choices: [
+          { label: "Go down into the dark", next: "hare_room", free: false },
+          { label: "Step back", next: "yard", free: true, tag: null }
+        ]
+      },
+      hare_room: {
+        text: "It is a small cellar. It smells like earth. There is a table with a single candle burning. On the table is a letter addressed to you, and a brass compass that points to nothing.",
+        choices: [
+          { label: "Take the compass", next: "yard", free: true, tag: null, setFlag: "hasCompass" },
+          { label: "Read the letter", next: "hare_letter", free: true, tag: "read" }
+        ]
+      },
+      hare_letter: {
+        text: "\"If you found this, you are paying attention. The compass doesn't point north. It points to the thing you are looking for. Or the thing looking for you. Be careful. — The Hare.\"",
+        choices: [{ label: "Leave the cellar", next: "yard", free: true, tag: null }]
       },
       founder_wall: {
         getText: function() {
@@ -534,7 +535,7 @@
           if (state.flags.birdFed) t += "You remember the bird. It is still there, waiting. ";
           if (state.flags.openedDrawer) t += "You remember the photograph, and the person in your coat. ";
           if (state.flags.stoleStone) t += "You remember the day you took. It was a heavy thing. ";
-          if (!state.flags.birdFed && !state.flags.openedDrawer) t += "You remember that you never quite settled. ";
+          if (state.flags.hasCompass) t += "You hold the brass compass. It is pointing back the way you came. ";
           t += "\n\nYou leave the coat in the cart. Someone else will need it.";
           t += "\n\nSOMEWHERE is a place you were. It will remember you.";
           return t;
@@ -557,15 +558,10 @@
     function show() {
       const scene = scenes[state.sceneId];
 
-      if (state.sceneId === "ending") {
-        document.getElementById("actions").textContent = "The End.";
-      } else {
-        document.getElementById("actions").textContent = 
-          "Day " + state.day + " — Actions left: " + state.actionsLeft;
-      }
+      if (state.sceneId === "ending") document.getElementById("actions").textContent = "The End.";
+      else document.getElementById("actions").textContent = "Day " + state.day + " — Actions left: " + state.actionsLeft;
 
-      document.getElementById("text").textContent = 
-        scene.getText ? scene.getText() : scene.text;
+      document.getElementById("text").textContent = scene.getText ? scene.getText() : scene.text;
 
       const box = document.getElementById("choices");
       box.innerHTML = ""; 
@@ -593,7 +589,7 @@
         state.actionsLeft = 3;
         state.daysAway = 0; 
         document.getElementById("actions").textContent = "Day " + state.day + " — Actions left: 3";
-        rollWeather(); // NEW: Roll weather on new day
+        rollWeather(); 
       }
 
       if (state.actionsLeft <= 0 && state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "dream" && state.sceneId !== "ending" && state.sceneId !== "write_note" && state.sceneId !== "porch" && state.sceneId !== "porch_sit") {
@@ -611,11 +607,16 @@
       }
 
       scene.choices.forEach(function (choice) {
-        if (choice.requiresFlag && !state.flags[choice.requiresFlag]) {
-          return;
-        }
-        if (choice.requiresDay && state.day < choice.requiresDay) {
-          return;
+        if (choice.requiresFlag && !state.flags[choice.requiresFlag]) return;
+        if (choice.requiresDay && state.day < choice.requiresDay) return;
+        
+        // NEW: The Easter Egg Engine Check
+        if (choice.requiresAllFlags) {
+          let hasAll = true;
+          choice.requiresAllFlags.forEach(function(f) {
+            if (!state.flags[f]) hasAll = false;
+          });
+          if (!hasAll) return;
         }
 
         const button = document.createElement("button");
@@ -635,15 +636,10 @@
             return;
           }
           
-          if (!choice.free) {
-            state.actionsLeft--;
-          }
-          if (choice.setFlag) {
-            state.flags[choice.setFlag] = true; 
-          }
-          if (choice.clearFlag) {
-            state.flags[choice.clearFlag] = false;
-          }
+          if (!choice.free) state.actionsLeft--;
+          if (choice.setFlag) state.flags[choice.setFlag] = true; 
+          if (choice.clearFlag) state.flags[choice.clearFlag] = false;
+          
           state.sceneId = choice.next; 
           save(); 
           show(); 
