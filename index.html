@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Somewhere</title>
+  <style>
+    body {
+      background: #1a1a1a;
+      color: #e8e4dc;
+      font-family: Georgia, serif;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 40px 24px;
+      line-height: 1.8;
+      font-size: 18px;
+    }
+    #actions {
+      color: #6a6a6a;
+      font-size: 14px;
+      font-style: italic;
+      margin-bottom: 20px;
+    }
+    #text { margin-bottom: 40px; }
+    button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: none;
+      border: 1px solid #3a3a3a;
+      color: #e8e4dc;
+      font-family: inherit;
+      font-size: 16px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    button:hover { border-color: #8a8a8a; }
+    .tag {
+      color: #6a6a6a;
+      font-size: 13px;
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- THIS WAS MISSING: The counter for actions left -->
+  <p id="actions"></p>
+
+  <!-- Where the scene text appears -->
+  <p id="text"></p>
+
+  <!-- Where the choices appear -->
+  <div id="choices"></div>
+
+  <script>
+    const scenes = {
+      room: {
+        text: "One window. A bed with a frame but no mattress. " +
+              "A pin where a picture used to be, and a square of " +
+              "unfaded paint around it.",
+        choices: [
+          { label: "Look at the square of clean paint", next: "paint", free: true },
+          { label: "Look under the mattress",           next: "mattress", free: true },
+          { label: "Sleep on the floor",                next: "slept", free: false },
+          { label: "Open the window",                   next: "window", free: false }
+        ]
+      },
+      paint: {
+        text: "The paint is brighter than the rest of the wall. " +
+              "Someone lived here long enough for the wall to fade " +
+              "around their picture.",
+        choices: [{ label: "Go back", next: "room", free: true }]
+      },
+      mattress: {
+        text: "A note, in handwriting that isn't yours. " +
+              "\"The room is yours now. Feed the bird. " +
+              "Don't trust the man with the cart. — S.\"",
+        choices: [{ label: "Go back", next: "room", free: true }]
+      },
+      slept: {
+        text: "The floor is cold and the frame creaks when you turn. " +
+              "You sleep anyway. You dream about a road that stops " +
+              "being a road.",
+        choices: [{ label: "Wake up", next: "morning", free: true }]
+      },
+      window: {
+        text: "The window sticks, then gives. Rain, and past it, " +
+              "the wall that shouldn't be there. Ivy's light is on.",
+        choices: [{ label: "Go back", next: "room", free: true }]
+      },
+      morning: {
+        text: "While you were asleep: bread outside your door. " +
+              "Still warm. She didn't knock.",
+        choices: [
+          { label: "Eat it", next: "end_of_day", free: false },
+          { label: "Save it", next: "end_of_day", free: false },
+          { label: "Go and thank her", next: "end_of_day", free: false }
+        ]
+      },
+      end_of_day: {
+        text: "That's all you can do today.",
+        choices: [{ label: "Sleep", next: "new_day", free: true }]
+      },
+      new_day: {
+        text: "A new day. The light is different.",
+        choices: [{ label: "Get up", next: "room", free: true }]
+      }
+    };
+
+    let actionsLeft = 3;
+
+    function show(id) {
+      if (actionsLeft <= 0 && id !== "end_of_day" && id !== "new_day") {
+        id = "end_of_day";
+      }
+
+      document.getElementById("actions").textContent = 
+        "Actions left: " + actionsLeft;
+
+      const scene = scenes[id];
+      document.getElementById("text").textContent = scene.text;
+
+      const box = document.getElementById("choices");
+      box.innerHTML = ""; 
+
+      if (id === "new_day") {
+        actionsLeft = 3;
+        document.getElementById("actions").textContent = "Actions left: 3";
+      }
+scene.choices.forEach(function (choice) {
+        const button = document.createElement("button");
+
+        if (actionsLeft <= 0 && !choice.free) {
+          return; 
+        }
+
+        button.innerHTML = choice.label +
+          " <span class='tag'>" + (choice.free ? "look" : "do") + "</span>";
+
+        button.onclick = function () { 
+          if (!choice.free) {
+            actionsLeft--;
+          }
+          show(choice.next); 
+        };
+
+        box.appendChild(button);
+      });
+
+      if (id !== "end_of_day" && id !== "new_day") {
+        const sleepBtn = document.createElement("button");
+        sleepBtn.innerHTML = "Sleep early <span class='tag'>rest</span>";
+        sleepBtn.onclick = function() { show("end_of_day"); };
+        box.appendChild(sleepBtn);
+      }
+    }
+
+    show("room");
+  </script>
+
+</body>
+</html>
