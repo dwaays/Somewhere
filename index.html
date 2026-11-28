@@ -21,7 +21,11 @@
       font-style: italic;
       margin-bottom: 20px;
     }
-    #text { margin-bottom: 40px; }
+    /* FIXED: white-space pre-wrap makes the newlines work */
+    #text { 
+      margin-bottom: 40px; 
+      white-space: pre-wrap; 
+    }
     button {
       display: block;
       width: 100%;
@@ -65,8 +69,6 @@
   </div>
 
   <script>
-    // --- THE FOUNDERS ---
-    // When someone pays, you add their name to this list!
     const founders = [
       "Daniel Botchway",
       "S.",
@@ -179,7 +181,6 @@
         choices: [
           { label: "Look at the tree", next: "yard_tree", free: true, tag: "look" },
           { label: "Look at the bird", next: "yard_bird", free: true, tag: "look" },
-          // NEW: The Founder's Wall
           { label: "Look at the stone wall", next: "founder_wall", free: true, tag: "look" },
           { label: "Pick up the feather", next: "yard", free: false, setFlag: "foundFeather" },
           { label: "Approach the man with the cart", next: "yard_cart", free: false },
@@ -187,12 +188,10 @@
           { label: "Go back inside", next: "room", free: true, tag: null }
         ]
       },
-      // NEW: Founder's Wall Logic
       founder_wall: {
         getText: function() {
           let t = "A low stone wall runs along the edge of the yard. Names are carved into it. Some are deep. Some are barely there.\n\n";
           
-          // This loop reads the list of founders at the top of the code
           founders.forEach(function(name) {
             t += "— " + name + "\n";
           });
