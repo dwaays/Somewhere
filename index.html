@@ -21,7 +21,6 @@
       font-style: italic;
       margin-bottom: 20px;
     }
-    /* FIXED: white-space pre-wrap makes the newlines work */
     #text { 
       margin-bottom: 40px; 
       white-space: pre-wrap; 
@@ -132,12 +131,42 @@
           { label: "Look closely at the pin", next: "room_pin", free: true, tag: "look" },
           { label: "Look at the clean paint", next: "paint", free: true, tag: "look" },
           { label: "Look under the mattress", next: "mattress", free: true, tag: "look" },
+          // NEW: The Bookshelf
+          { label: "Look at the bookshelf", next: "bookshelf", free: true, tag: "look" },
           { label: "Open the drawer", next: "drawer_open", free: false, requiresFlag: "hasKey" },
           { label: "Open the window", next: "window", free: false },
           { label: "Go see Ivy", next: "ivy", free: false },
           { label: "Go out to the yard", next: "yard", free: false },
           { label: "Walk out past the wall", next: "leave", free: false }
         ]
+      },
+      // NEW: Bookshelf Scene
+      bookshelf: {
+        text: "A crooked wooden shelf is nailed to the wall. There is only one book on it. The cover is blank and made of thick, dark leather.",
+        choices: [
+          { label: "Read the book", next: "book_read_1", free: true, tag: "read" },
+          { label: "Go back", next: "room", free: true, tag: null }
+        ]
+      },
+      // NEW: The Book Pages
+      book_read_1: {
+        text: "Page 1. The handwriting is neat.\n\n\"I arrived today. The woman with the lamp says the room is mine. I don't believe her. But I am tired. I will sleep.\"",
+        choices: [{ label: "Turn the page", next: "book_read_2", free: true, tag: "read" }]
+      },
+      book_read_2: {
+        text: "Page 2.\n\n\"I found a feather in the yard. I gave it to the man with the cart. He gave me a coin. I threw it in the well. I never heard it hit the water.\"",
+        choices: [{ label: "Turn the page", next: "book_read_3", free: true, tag: "read" }]
+      },
+      book_read_3: {
+        text: "Page 3.\n\n\"The bird sits on the branch. It knows my name, but it won't say it. I have been here for three weeks. Or three years. I am starting to forget which.\"",
+        choices: [
+          { label: "Close the book", next: "bookshelf", free: true, tag: null },
+          { label: "Read page 4", next: "book_read_4", free: true, tag: "read" }
+        ]
+      },
+      book_read_4: {
+        text: "Page 4. The handwriting is getting messy.\n\n\"I am leaving. I am going past the wall. I left my coat in the cart. If you are reading this, the room is yours now. Don't look at the photograph.\"",
+        choices: [{ label: "Close the book", next: "bookshelf", free: true, tag: null }]
       },
       room_pin: {
         text: "It's just a pin. You touch it. It's cold. You wonder what picture hung there, and why someone took the picture but left the pin behind.",
@@ -199,9 +228,7 @@
           t += "\nThe stone is cold, but the names feel warm.";
           return t;
         },
-        choices: [
-          { label: "Go back", next: "yard", free: true, tag: null }
-        ]
+        choices: [{ label: "Go back", next: "yard", free: true, tag: null }]
       },
       yard_tree: {
         getText: function() {
