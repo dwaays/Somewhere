@@ -238,6 +238,7 @@
           if (state.flags.hasStoneHidden) t += " A loose floorboard sits slightly ajar.";
           else t += " One of the floorboards looks loose.";
           if (state.flags.hasBook) t += "\n\nYou have a book from the library.";
+          if (state.flags.hasMusicBox) t += "\n\nA small wooden music box sits on the windowsill.";
           if (state.flags.isSick) t += "\n\nYour chest hurts. Every breath is a shallow rasp. You need to rest or find a cure.";
           return t;
         },
@@ -248,6 +249,7 @@
           { label: "Look at the bookshelf", next: "bookshelf", free: true, tag: "look" },
           { label: "Lift the loose floorboard", next: "floorboard", free: true, tag: "look" },
           { label: "Read the book you borrowed", next: "borrowed_book", free: true, requiresFlag: "hasBook", tag: "read" },
+          { label: "Wind the music box", next: "music_box", free: true, requiresFlag: "hasMusicBox", tag: "listen" },
           { label: "Sleep on the bed frame", next: "dream", free: false, tag: "sleep" },
           { label: "Open the drawer", next: "drawer_open", free: false, requiresFlag: "hasKey" },
           { label: "Open the window", next: "window", free: false },
@@ -255,6 +257,11 @@
           { label: "Go see Ivy", next: "ivy", free: false },
           { label: "Go out to the yard", next: "yard", free: false }
         ]
+      },
+      // NEW: The Music Box
+      music_box: {
+        text: "You open the lid and turn the little brass key. A soft, haunting melody begins to play. It sounds like a lullaby, but the notes are slightly off. It makes you feel sleepy and sad at the same time.",
+        choices: [{ label: "Close the box", next: "room", free: true, tag: null }]
       },
       borrowed_book: {
         text: "You sit on the floor by the window and open the book. It smells like dust and old paper. The words pull you in completely.",
@@ -503,7 +510,6 @@
         text: "\"I had worked hard for nearly two years, for the sole purpose of infusing life into an inanimate body. I had deprived myself of rest and health. I had desired it with an ardour that far exceeded moderation; but now that I had finished, the beauty of the dream vanished, and breathless horror and disgust filled my heart.\"",
         choices: [{ label: "Close the book", next: "library", free: true, tag: null }]
       },
-      // NEW: The Yellow Wallpaper
       lib_yellow_1: {
         text: "You open the book. It is the diary of a woman confined to a room. She is not allowed to write, but she writes anyway.\n\n\"John is a physician, and perhaps—(I would not say it to a living soul, of course, but this is dead paper and a great relief to my mind)—perhaps that is one reason I do not get well faster.\"",
         choices: [{ label: "Turn the page", next: "lib_yellow_2", free: true, tag: "read" }]
@@ -581,7 +587,6 @@
         },
         choices: [
           { label: "Hold the photograph against the tree", next: "yard_tree_photo", free: true, requiresFlag: "openedDrawer", tag: "look" },
-          // NEW: Carving the name
           { label: "Carve your name into the bark", next: "yard_tree_carve", free: false, requiresDay: 50, tag: "do" },
           { label: "Go back", next: "yard", free: true, tag: null }
         ]
@@ -653,9 +658,19 @@
           { label: "Trade the feather for a coin", next: "cart_trade", free: true, requiresFlag: "foundFeather", tag: "talk" },
           { label: "Ask him what he's selling", next: "cart_talk", free: true, tag: "talk" },
           { label: "Ask about the coat in the cart", next: "cart_coat", free: true, tag: "talk" },
+          { label: "Show him the photograph", next: "cart_photo", free: true, requiresFlag: "openedDrawer", tag: "talk" },
+          { label: "Climb into the back of the cart", next: "cart_inside", free: false, tag: "do" },
           { label: "Look closely at the cart", next: "cart_look", free: true, tag: "look" },
           { label: "Walk away", next: "yard", free: true, tag: null }
         ]
+      },
+      // NEW: Cart Man and the Photo
+      cart_photo: {
+        text: "You show him the photograph. He looks at it for a long time. \"That's S.,\" the man says. \"The one who left you the note. He wore that coat. He stood by that tree.\" He hands the photo back. \"He's not coming back.\"",
+        choices: [{ 
+          label: "Go back", next: "yard_cart", free: true, tag: null,
+          onAction: function() { writeJournal("The Cart Man told me the figure in the photo is S."); }
+        }]
       },
       cart_coat: {
         text: "\"It's yours,\" the man says. \"Or it will be. Everything in the cart is waiting for someone to leave it behind. That's what I do. I wait for the things people forget.\"",
@@ -676,6 +691,30 @@
       cart_look: {
         text: "Inside the cart is a hairbrush, a broken pocket watch, and a coat that looks exactly like yours, but older.",
         choices: [{ label: "Go back", next: "yard_cart", free: true, tag: null }]
+      },
+      // NEW: Inside the Cart
+      cart_inside: {
+        text: "You pull yourself up into the back of the cart. It is much deeper than it looks from the outside. The things people left behind are piled high. It smells like rain and old wood.",
+        choices: [
+          { label: "Search the pile", next: "cart_search", free: false },
+          { label: "Climb back out", next: "yard_cart", free: true, tag: null }
+        ]
+      },
+      cart_search: {
+        getText: function() {
+          if (state.flags.hasMusicBox) {
+            return "You search the pile again, but there is nothing else here. Just old things waiting for their owners.";
+          }
+          return "You dig through the pile. Under a torn blanket and a rusted kettle, you find a small wooden music box.";
+        },
+        choices: [
+          { 
+            label: "Take the music box", next: "yard_cart", free: true, tag: null, 
+            requiresFlag: "notMusicBoxYet", setFlag: "hasMusicBox", clearFlag: "notMusicBoxYet",
+            onAction: function() { writeJournal("I found a music box inside the Cart Man's wagon."); }
+          },
+          { label: "Climb back out", next: "yard_cart", free: true, tag: null }
+        ]
       },
       well: {
         getText: function() {
@@ -743,12 +782,21 @@
         choices: [
           { label: "Ask her about the room", next: "ivy_room", free: true, tag: "talk", setFlag: "metIvy", onAction: function() { writeJournal("I met Ivy. She has been expecting me."); } },
           { label: "Ask her for medicine", next: "ivy_cure", free: true, tag: "talk", requiresFlag: "isSick" },
+          { label: "Show her the photograph", next: "ivy_photo", free: true, requiresFlag: "openedDrawer", tag: "talk" },
           { label: "Ask about the bird", next: "ivy_bird", free: true, tag: "talk" },
           { label: "Ask about the man with the cart", next: "ivy_cart", free: true, tag: "talk" },
           { label: "Ask about the stones on the mantelpiece", next: "ivy_stones", free: true, requiresFlag: "metIvy", tag: "talk" },
           { label: "Look around her house", next: "ivy_house", free: true, tag: "look" },
           { label: "Go back", next: "room", free: true, tag: null }
         ]
+      },
+      // NEW: Ivy and the Photo
+      ivy_photo: {
+        text: "You show Ivy the photograph. She stops breathing for a moment. \"That's S.,\" she says quietly. \"I wondered where he went. He stood by that tree for hours. Then one day, he just walked past the wall and didn't come back.\" She hands the photo back.",
+        choices: [{ 
+          label: "Go back", next: "ivy", free: true, tag: null,
+          onAction: function() { writeJournal("Ivy told me the figure in the photo is S. He left and never came back."); }
+        }]
       },
       ivy_cure: {
         text: "Ivy nods. She goes to the fireplace and mixes some dried leaves and dark powder into a cup. \"Drink this. It tastes like the bottom of a well, but it will clear your chest.\"",
@@ -862,8 +910,7 @@
         if (choice.requiresFlag && !state.flags[choice.requiresFlag]) return;
         if (choice.requiresWeather && state.weather !== choice.requiresWeather) return;
         if (choice.requiresFlag === "notSickYet" && state.flags.isSick) return;
-        
-        // NEW: Check if a choice requires a specific day
+        if (choice.requiresFlag === "notMusicBoxYet" && state.flags.hasMusicBox) return;
         if (choice.requiresDay && state.day < choice.requiresDay) return;
         
         if (choice.requiresAllFlags) {
