@@ -46,13 +46,8 @@
 </head>
 <body>
 
-  <!-- THIS WAS MISSING: The counter for actions left -->
   <p id="actions"></p>
-
-  <!-- Where the scene text appears -->
   <p id="text"></p>
-
-  <!-- Where the choices appear -->
   <div id="choices"></div>
 
   <script>
@@ -64,8 +59,9 @@
         choices: [
           { label: "Look at the square of clean paint", next: "paint", free: true },
           { label: "Look under the mattress",           next: "mattress", free: true },
-          { label: "Sleep on the floor",                next: "slept", free: false },
-          { label: "Open the window",                   next: "window", free: false }
+          { label: "Open the window",                   next: "window", free: false },
+          { label: "Sweep the floor",                   next: "sweep", free: false },
+          { label: "Sleep on the frame",                next: "slept", free: false }
         ]
       },
       paint: {
@@ -80,32 +76,28 @@
               "Don't trust the man with the cart. — S.\"",
         choices: [{ label: "Go back", next: "room", free: true }]
       },
-      slept: {
-        text: "The floor is cold and the frame creaks when you turn. " +
-              "You sleep anyway. You dream about a road that stops " +
-              "being a road.",
-        choices: [{ label: "Wake up", next: "morning", free: true }]
-      },
       window: {
         text: "The window sticks, then gives. Rain, and past it, " +
               "the wall that shouldn't be there. Ivy's light is on.",
         choices: [{ label: "Go back", next: "room", free: true }]
       },
-      morning: {
-        text: "While you were asleep: bread outside your door. " +
-              "Still warm. She didn't knock.",
-        choices: [
-          { label: "Eat it", next: "end_of_day", free: false },
-          { label: "Save it", next: "end_of_day", free: false },
-          { label: "Go and thank her", next: "end_of_day", free: false }
-        ]
+      sweep: {
+        text: "You sweep the dust into a corner. The room feels " +
+              "a little more like yours.",
+        choices: [{ label: "Go back", next: "room", free: true }]
+      },
+      slept: {
+        text: "The frame creaks when you turn. You sleep anyway. " +
+              "You dream about a road that stops being a road.",
+        choices: [{ label: "Wake up", next: "new_day", free: true }]
       },
       end_of_day: {
         text: "That's all you can do today.",
         choices: [{ label: "Sleep", next: "new_day", free: true }]
       },
       new_day: {
-        text: "A new day. The light is different.",
+        text: "While you were asleep: bread outside your door. " +
+              "Still warm. She didn't knock.",
         choices: [{ label: "Get up", next: "room", free: true }]
       }
     };
@@ -130,7 +122,8 @@
         actionsLeft = 3;
         document.getElementById("actions").textContent = "Actions left: 3";
       }
-scene.choices.forEach(function (choice) {
+
+      scene.choices.forEach(function (choice) {
         const button = document.createElement("button");
 
         if (actionsLeft <= 0 && !choice.free) {
@@ -160,6 +153,5 @@ scene.choices.forEach(function (choice) {
 
     show("room");
   </script>
-
 </body>
 </html>
