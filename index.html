@@ -60,7 +60,6 @@
   <p id="text"></p>
   <div id="choices"></div>
 
-  <!-- YOUR NEW LIVE LINK -->
   <div id="support">
     <a href="https://myhappr.com/somewheregame" target="_blank">Become a Founder</a>
   </div>
@@ -174,7 +173,22 @@
         ]
       },
       yard_tree: {
-        text: "The tree has deep cuts in the bark. Someone tried to carve their name here a long time ago. It's half-finished.",
+        getText: function() {
+          let t = "The tree has deep cuts in the bark. Someone tried to carve their name here a long time ago. It's half-finished.";
+          if (state.flags.openedDrawer) {
+            t += " You think about the photograph in your pocket.";
+          }
+          return t;
+        },
+        choices: [
+          // NEW: The Photograph scene
+          { label: "Hold the photograph against the tree", next: "yard_tree_photo", free: true, requiresFlag: "openedDrawer", tag: "look" },
+          { label: "Go back", next: "yard", free: true, tag: null }
+        ]
+      },
+      // NEW: The Photograph payoff
+      yard_tree_photo: {
+        text: "You hold the photograph up to the bark. The tree in the picture is straight. There is a person standing beside it, wearing a coat exactly like yours. When you lower the photo, the yard is empty.",
         choices: [{ label: "Go back", next: "yard", free: true, tag: null }]
       },
       yard_bird: {
@@ -216,10 +230,17 @@
           return t;
         },
         choices: [
+          // NEW: Trade the feather
+          { label: "Trade the feather for a coin", next: "cart_trade", free: true, requiresFlag: "foundFeather", tag: "talk" },
           { label: "Ask him what he's selling", next: "cart_talk", free: true, tag: "talk" },
           { label: "Look closely at the cart", next: "cart_look", free: true, tag: "look" },
           { label: "Walk away", next: "yard", free: true, tag: null }
         ]
+      },
+      // NEW: The Trade
+      cart_trade: {
+        text: "You hand him the feather. He looks at it for a long time. He puts it in a small wooden box and closes the lid. \"For the well,\" he says, handing you a tarnished coin. \"It's what she would have wanted.\"",
+        choices: [{ label: "Go back", next: "yard_cart", free: true, tag: null, setFlag: "hasCoin", clearFlag: "foundFeather" }]
       },
       cart_talk: {
         text: "\"I don't sell things,\" the man says. His voice sounds like dry leaves. \"I keep things safe. For people who leave. If you ever leave, I can keep your things safe.\"",
@@ -240,7 +261,7 @@
         choices: [
           { label: "Look down into the well", next: "well_look", free: true, tag: "look" },
           { label: "Shout your name into it", next: "well_shout", free: false, setFlag: "shoutedName" },
-          { label: "Drop a coin in", next: "well_coin", free: false, requiresFlag: "hasCoin", setFlag: "droppedCoin" },
+          { label: "Drop a coin in", next: "well_coin", free: false, requiresFlag: "hasCoin", setFlag: "droppedCoin", clearFlag: "hasCoin" },
           { label: "Go back", next: "yard", free: true, tag: null }
         ]
       },
@@ -262,6 +283,9 @@
             return "Ivy opens the door. She is holding a lamp she doesn't need. " +
                    "\"You're late,\" she says, like she's been expecting you for years.";
           }
+          if (state.flags.stoleStone) {
+            return "Ivy is at her table. She doesn't look up. \"You took a day. I hope you needed it.\"";
+          }
           return "Ivy is at her table. She doesn't look up. \"Still here, then?\"";
         },
         choices: [
@@ -278,7 +302,16 @@
       },
       ivy_house: {
         text: "A single chair by a cold fireplace. On the mantelpiece, a row of smooth grey stones. There are twelve of them. The room smells like old smoke and rain.",
-        choices: [{ label: "Go back", next: "ivy", free: true, tag: null }]
+        choices: [
+          // NEW: Steal a stone
+          { label: "Take one of the stones", next: "ivy_house_take", free: false, requiresFlag: "metIvy" },
+          { label: "Go back", next: "ivy", free: true, tag: null }
+        ]
+      },
+      // NEW: The Stone payoff
+      ivy_house_take: {
+        text: "You put a smooth grey stone in your pocket. It is heavier than it looks. When you look back, Ivy is watching you. She doesn't stop you.",
+        choices: [{ label: "Go back", next: "ivy", free: true, tag: null, setFlag: "stoleStone" }]
       },
       leave: {
         text: "You walk out past the wall that shouldn't have a wall. " +
@@ -303,6 +336,9 @@
       },
       morning: {
         getText: function() {
+          if (state.flags.stoleStone) {
+            return "While you were asleep: the step outside your door is bare. No bread today. The dust has settled.";
+          }
           if (state.daysAway > 1) {
             return "While you were away: bread outside your door. " +
                    "It is cold now. You were gone " + state.daysAway + " days. " +
