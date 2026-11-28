@@ -129,7 +129,7 @@
       legacyNote: null,
       weather: "clear",
       dailyEvent: "none",
-      sickDays: 0 // NEW: Tracks how many days you've been sick
+      sickDays: 0 
     };
 
     function save() {
@@ -183,7 +183,7 @@
       if (diffDays > 0) {
         state.day += diffDays;
         state.daysAway = diffDays;
-        state.actionsLeft = state.flags.isSick ? 2 : 3; // Sick players only get 2 actions
+        state.actionsLeft = state.flags.isSick ? 2 : 3;
         state.sceneId = "morning";
         rollWeather();
         rollDailyEvent();
@@ -328,7 +328,6 @@
         getText: function() {
           let t = "The yard is mostly mud. ";
           
-          // NEW: The Sickness risk
           if (state.weather === "rain" || state.dailyEvent === "storm") {
             t += "The mud is deep and sucks at your shoes. The rain is freezing. ";
             if (!state.flags.isSick) {
@@ -355,12 +354,10 @@
           { label: "Pick up the feather", next: "yard", free: false, setFlag: "foundFeather" },
           { label: "Approach the man with the cart", next: "yard_cart", free: false },
           { label: "Go to the old stone well", next: "well", free: false },
-          // NEW: Catch a cold
           { label: "Stand in the rain", next: "catch_cold", free: false, requiresFlag: "notSickYet", requiresWeather: "rain" },
           { label: "Go back inside", next: "room", free: true, tag: null }
         ]
       },
-      // NEW: The Sickness Scenes
       catch_cold: {
         text: "You stand in the freezing rain until your clothes are soaked through. It feels good for a moment. Then the shivering starts. You have caught a cold.",
         choices: [{ label: "Go inside", next: "room", free: true, tag: null, setFlag: "isSick", clearFlag: "notSickYet" }]
@@ -537,7 +534,6 @@
         },
         choices: [
           { label: "Ask her about the room", next: "ivy_room", free: true, tag: "talk", setFlag: "metIvy" },
-          // NEW: Ask for a cure
           { label: "Ask her for medicine", next: "ivy_cure", free: true, tag: "talk", requiresFlag: "isSick" },
           { label: "Ask about the bird", next: "ivy_bird", free: true, tag: "talk" },
           { label: "Ask about the man with the cart", next: "ivy_cart", free: true, tag: "talk" },
@@ -546,7 +542,6 @@
           { label: "Go back", next: "room", free: true, tag: null }
         ]
       },
-      // NEW: The Cure
       ivy_cure: {
         text: "Ivy nods. She goes to the fireplace and mixes some dried leaves and dark powder into a cup. \"Drink this. It tastes like the bottom of a well, but it will clear your chest.\"",
         choices: [
@@ -591,8 +586,14 @@
         getText: function() {
           if (state.flags.isSick) {
             state.sickDays++;
+            // NEW: The punishment is losing time, not dying
             if (state.sickDays >= 5) {
-              return "You wake up, but you can't catch your breath. The room is spinning. You collapse to the floor. The sickness has taken you.";
+              state.flags.isSick = false;
+              state.sickDays = 0;
+              state.day += 5; // You lost 5 days!
+              state.actionsLeft = 3;
+              state.sceneId = "new_day";
+              return "You were sick for five days. When you finally wake up, the sickness is gone, but you have lost almost a week. The room is dusty. The bread on the step is hard as stone. Time moved without you.";
             }
             return "While you were asleep: you cough through the night. You feel weak. You have 2 actions today.";
           }
@@ -621,20 +622,10 @@
           return t;
         },
         choices: [
-          { label: "Eat it", next: "new_day", free: true, tag: null, requiresDay: false, requiresNotSick: true },
-          { label: "Save it", next: "new_day", free: true, tag: null, setFlag: "hasBread", requiresDay: false, requiresNotSick: true },
-          { label: "Go and thank her", next: "ivy", free: true, tag: null, requiresDay: false, requiresNotSick: true },
-          { label: "Walk past the wall forever", next: "ending", free: true, tag: "leave", requiresDay: 30 },
-          { label: "Accept your fate", next: "sick_ending", free: true, tag: null, requiresSick: true }
-        ]
-      },
-      // NEW: The Sick Ending
-      sick_ending: {
-        getText: function() {
-          return "You close your eyes. The cold seeps into your bones. The room fades away. \n\nSomewhere, a bird sings. But you can't hear it anymore.";
-        },
-        choices: [
-          { label: "Erase your memory and begin again", next: "room", free: true, tag: null, isReset: true }
+          { label: "Eat it", next: "new_day", free: true, tag: null, requiresDay: false },
+          { label: "Save it", next: "new_day", free: true, tag: null, setFlag: "hasBread", requiresDay: false },
+          { label: "Go and thank her", next: "ivy", free: true, tag: null, requiresDay: false },
+          { label: "Walk past the wall forever", next: "ending", free: true, tag: "leave", requiresDay: 30 }
         ]
       },
       new_day: {
@@ -671,7 +662,7 @@
     function show() {
       const scene = scenes[state.sceneId];
 
-      if (state.sceneId === "ending" || state.sceneId === "sick_ending") {
+      if (state.sceneId === "ending") {
         document.getElementById("actions").textContent = "The End.";
       } else {
         document.getElementById("actions").textContent = "Day " + state.day + " — Actions left: " + state.actionsLeft;
@@ -710,7 +701,7 @@
         rollDailyEvent(); 
       }
 
-      if (state.actionsLeft <= 0 && state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "dream" && state.sceneId !== "ending" && state.sceneId !== "write_note" && state.sceneId !== "porch" && state.sceneId !== "porch_sit" && state.sceneId !== "sick_ending") {
+      if (state.actionsLeft <= 0 && state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "dream" && state.sceneId !== "ending" && state.sceneId !== "write_note" && state.sceneId !== "porch" && state.sceneId !== "porch_sit") {
         const sleepBtn = document.createElement("button");
         sleepBtn.className = "choice";
         sleepBtn.innerHTML = "Sleep <span class='tag'>rest</span>";
@@ -728,6 +719,8 @@
       scene.choices.forEach(function (choice) {
         if (choice.requiresFlag && !state.flags[choice.requiresFlag]) return;
         if (choice.requiresDay && state.day < choice.requiresDay) return;
+        if (choice.requiresWeather && state.weather !== choice.requiresWeather) return;
+        if (choice.requiresFlag === "notSickYet" && state.flags.isSick) return;
         
         if (choice.requiresAllFlags) {
           let hasAll = true;
@@ -766,7 +759,7 @@
         box.appendChild(button);
       });
 
-      if (state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "walking" && state.sceneId !== "dream" && state.sceneId !== "ending" && state.sceneId !== "write_note" && state.sceneId !== "porch" && state.sceneId !== "porch_sit" && state.sceneId !== "sick_ending") {
+      if (state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "walking" && state.sceneId !== "dream" && state.sceneId !== "ending" && state.sceneId !== "write_note" && state.sceneId !== "porch" && state.sceneId !== "porch_sit") {
         const sleepBtn = document.createElement("button");
         sleepBtn.className = "choice";
         sleepBtn.innerHTML = "Sleep early <span class='tag'>rest</span>";
