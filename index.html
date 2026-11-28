@@ -257,7 +257,7 @@
         ]
       },
       borrowed_book: {
-        text: "You sit on the floor by the window and open the book you brought from the library. It smells like dust and old paper. The words pull you in completely.",
+        text: "You sit on the floor by the window and open the book. It smells like dust and old paper. The words pull you in completely.",
         choices: [{ label: "Close the book", next: "room", free: true, tag: null }]
       },
       night_wake: {
@@ -479,9 +479,10 @@
         }]
       },
       library: {
-        text: "The ruined library is half-collapsed. The roof is gone, and the rain has rotted most of the shelves. But three books are still dry, sitting on a stone table.",
+        text: "The ruined library is half-collapsed. The roof is gone, and the rain has rotted most of the shelves. But a few books are still dry, sitting on a stone table.",
         choices: [
           { label: "Read 'Frankenstein'", next: "lib_frank_1", free: true, tag: "read" },
+          { label: "Read 'The Yellow Wallpaper'", next: "lib_yellow_1", free: true, tag: "read" },
           { label: "Read the old poetry book", next: "lib_poem_1", free: true, tag: "read" },
           { label: "Take 'Frankenstein' back to your room", next: "library", free: false, requiresFlag: "notBookYet", setFlag: "hasBook", clearFlag: "notBookYet", onAction: function() { writeJournal("I borrowed Frankenstein from the ruined library."); } },
           { label: "Go back to the yard", next: "yard", free: true, tag: null }
@@ -500,6 +501,22 @@
       },
       lib_frank_3: {
         text: "\"I had worked hard for nearly two years, for the sole purpose of infusing life into an inanimate body. I had deprived myself of rest and health. I had desired it with an ardour that far exceeded moderation; but now that I had finished, the beauty of the dream vanished, and breathless horror and disgust filled my heart.\"",
+        choices: [{ label: "Close the book", next: "library", free: true, tag: null }]
+      },
+      // NEW: The Yellow Wallpaper
+      lib_yellow_1: {
+        text: "You open the book. It is the diary of a woman confined to a room. She is not allowed to write, but she writes anyway.\n\n\"John is a physician, and perhaps—(I would not say it to a living soul, of course, but this is dead paper and a great relief to my mind)—perhaps that is one reason I do not get well faster.\"",
+        choices: [{ label: "Turn the page", next: "lib_yellow_2", free: true, tag: "read" }]
+      },
+      lib_yellow_2: {
+        text: "\"I don't like our room a bit. I wanted one downstairs that opened on the piazza and had roses all over the window, and such pretty old-fashioned chintz hangings! But John would not hear of it.\"",
+        choices: [
+          { label: "Close the book", next: "library", free: true, tag: null },
+          { label: "Turn the page", next: "lib_yellow_3", free: true, tag: "read" }
+        ]
+      },
+      lib_yellow_3: {
+        text: "\"There is a strange mark on the wallpaper. It is a woman stooping down and creeping about behind that pattern. I don't like it at all. I wonder if they all come out of that wallpaper as I did?\"",
         choices: [{ label: "Close the book", next: "library", free: true, tag: null }]
       },
       lib_poem_1: {
@@ -558,12 +575,24 @@
           else t += " Small green buds are starting to appear.";
           
           if (state.flags.openedDrawer) t += " You think about the photograph in your pocket.";
+          if (state.flags.carvedName) t += " Beneath the half-finished name, you have carved your own.";
+          
           return t;
         },
         choices: [
           { label: "Hold the photograph against the tree", next: "yard_tree_photo", free: true, requiresFlag: "openedDrawer", tag: "look" },
+          // NEW: Carving the name
+          { label: "Carve your name into the bark", next: "yard_tree_carve", free: false, requiresDay: 50, tag: "do" },
           { label: "Go back", next: "yard", free: true, tag: null }
         ]
+      },
+      yard_tree_carve: {
+        text: "You take a sharp stone and carve your name into the bark, right below the half-finished one. It takes a long time. When you are done, your hand is bleeding, but your name is there. It will be here long after you leave.",
+        choices: [{ 
+          label: "Step back", next: "yard", free: true, tag: null, 
+          setFlag: "carvedName",
+          onAction: function() { writeJournal("On Day 50, I carved my name into the leaning tree."); }
+        }]
       },
       yard_tree_photo: {
         text: "You hold the photograph up to the bark. The tree in the picture is straight. There is a person standing beside it, wearing a coat exactly like yours. When you lower the photo, the yard is empty.",
@@ -707,7 +736,6 @@
             if (season === "Winter") t += " The room is very cold. She is wrapped in a heavy blanket.";
             if (season === "Summer") t += " Her window is open. You can hear the insects outside.";
             
-            // NEW: Time-based dialogue for Ivy
             if (state.day > 25) t = "Ivy is at her table. She looks up when you walk in. \"You've been here a long time now. Longer than most.\"";
           }
           return t;
@@ -834,6 +862,9 @@
         if (choice.requiresFlag && !state.flags[choice.requiresFlag]) return;
         if (choice.requiresWeather && state.weather !== choice.requiresWeather) return;
         if (choice.requiresFlag === "notSickYet" && state.flags.isSick) return;
+        
+        // NEW: Check if a choice requires a specific day
+        if (choice.requiresDay && state.day < choice.requiresDay) return;
         
         if (choice.requiresAllFlags) {
           let hasAll = true;
