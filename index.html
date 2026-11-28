@@ -199,10 +199,9 @@
                  "Still warm. She didn't knock.";
         },
         choices: [
-          // FIXED: Changed these from "free: false" to "free: true"
-          { label: "Eat it", next: "new_day", free: true },
-          { label: "Save it", next: "new_day", free: true },
-          { label: "Go and thank her", next: "ivy", free: true }
+          { label: "Eat it", next: "new_day", free: true, tag: null },
+          { label: "Save it", next: "new_day", free: true, tag: null },
+          { label: "Go and thank her", next: "ivy", free: true, tag: null }
         ]
       },
       new_day: {
@@ -244,8 +243,15 @@
       }
 
       scene.choices.forEach(function (choice) {
-        const button = document.createElement("button");
-        button.innerHTML = choice.label + " <span class='tag'>" + (choice.free ? "look" : "do") + "</span>";
+        let tagHtml = "";
+        // If the choice has a tag (or if it's a normal look/do), add it
+        if (choice.tag !== null) {
+          let tagText = choice.free ? "look" : "do";
+          if (choice.tag) tagText = choice.tag; // allows custom tags like "rest"
+          tagHtml = " <span class='tag'>" + tagText + "</span>";
+        }
+        
+        button.innerHTML = choice.label + tagHtml;
         
         button.onclick = function () { 
           if (!choice.free) {
