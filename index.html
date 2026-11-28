@@ -177,7 +177,6 @@
       }
     }
 
-    // NEW: The Season Engine
     function getSeason() {
       const dayInCycle = ((state.day - 1) % 28) + 1;
       if (dayInCycle <= 7) return "Spring";
@@ -191,7 +190,7 @@
       const roll = Math.random();
       
       if (season === "Winter") {
-        if (roll < 0.6) state.weather = "rain"; // Snow/Freezing rain
+        if (roll < 0.6) state.weather = "rain"; 
         else state.weather = "fog";
       } else if (season === "Summer") {
         if (roll < 0.7) state.weather = "clear";
@@ -201,7 +200,6 @@
         else if (roll < 0.6) state.weather = "fog";
         else state.weather = "clear";
       } else {
-        // Spring
         if (roll < 0.3) state.weather = "rain";
         else if (roll < 0.5) state.weather = "fog";
         else state.weather = "clear";
@@ -230,6 +228,8 @@
           let t = "One window. A bed with a frame but no mattress. A pin where a picture used to be, and a square of unfaded paint around it.";
           if (state.flags.sawNote) t += " You know about S. now. The note is still in your pocket.";
           if (state.flags.hasKey && !state.flags.openedDrawer) t += " There is a small locked drawer under the window.";
+          if (state.flags.hasStoneHidden) t += " A loose floorboard sits slightly ajar.";
+          else t += " One of the floorboards looks loose.";
           if (state.flags.isSick) t += "\n\nYour chest hurts. Every breath is a shallow rasp. You need to rest or find a cure.";
           return t;
         },
@@ -238,12 +238,28 @@
           { label: "Look at the clean paint", next: "paint", free: true, tag: "look" },
           { label: "Look under the mattress", next: "mattress", free: true, tag: "look" },
           { label: "Look at the bookshelf", next: "bookshelf", free: true, tag: "look" },
+          { label: "Lift the loose floorboard", next: "floorboard", free: true, tag: "look" },
           { label: "Sleep on the bed frame", next: "dream", free: false, tag: "sleep" },
           { label: "Open the drawer", next: "drawer_open", free: false, requiresFlag: "hasKey" },
           { label: "Open the window", next: "window", free: false },
           { label: "Sit on the porch", next: "porch", free: true, tag: "look" },
           { label: "Go see Ivy", next: "ivy", free: false },
           { label: "Go out to the yard", next: "yard", free: false }
+        ]
+      },
+      // NEW: The Floorboard Safe
+      floorboard: {
+        getText: function() {
+          let t = "You lift the heavy wooden board. The space beneath is dark and smells of dry earth.";
+          if (state.flags.hasStoneHidden) t += " Ivy's smooth grey stone is resting in the dirt.";
+          else if (state.flags.hidKey) t += " The iron key is tucked safely into the corner.";
+          else t += " There is nothing hidden here right now.";
+          return t;
+        },
+        choices: [
+          { label: "Hide the grey stone here", next: "room", free: true, requiresFlag: "stoleStone", setFlag: "hasStoneHidden", clearFlag: "stoleStone", tag: null, onAction: function() { writeJournal("I hid Ivy's stone under the floorboard."); } },
+          { label: "Take the stone back", next: "room", free: true, requiresFlag: "hasStoneHidden", setFlag: "stoleStone", clearFlag: "hasStoneHidden", tag: null, onAction: function() { writeJournal("I took the stone back from the floorboard."); } },
+          { label: "Drop the board", next: "room", free: true, tag: null }
         ]
       },
       porch: {
@@ -387,7 +403,7 @@
           
           if (state.flags.foundFeather) t += " The feather you found is still stuck in the bark of the tree.";
           if (state.flags.birdFed && state.dailyEvent !== "silent_bird") t += " The bird is still perched on the low branch.";
-          if (state.flags.birdFed && state.flags.stoleStone) t += "\n\nA grey hare sits at the edge of the yard. It is perfectly still. It is watching you.";
+          if (state.flags.birdFed && state.flags.stoleStone && !state.flags.hasStoneHidden) t += "\n\nA grey hare sits at the edge of the yard. It is perfectly still. It is watching you.";
           if (state.dailyEvent === "gift") t += "\n\nSomeone has left a small, tied bundle of dried flowers on the porch step.";
           
           return t;
@@ -585,6 +601,7 @@
         text: "Inside the cart is a hairbrush, a broken pocket watch, and a coat that looks exactly like yours, but older.",
         choices: [{ label: "Go back", next: "yard_cart", free: true, tag: null }]
       },
+      // NEW: THE WELL'S DEPTHS
       well: {
         getText: function() {
           let t = "An old stone well sits at the edge of the yard. ";
@@ -595,10 +612,17 @@
         },
         choices: [
           { label: "Look down into the well", next: "well_look", free: true, tag: "look" },
+          { label: "Listen to the well", next: "well_listen", free: true, tag: "look" },
           { label: "Shout your name into it", next: "well_shout", free: false, setFlag: "shoutedName" },
           { label: "Drop a coin in", next: "well_coin", free: false, requiresFlag: "hasCoin", setFlag: "droppedCoin", clearFlag: "hasCoin" },
+          // NEW: Drop the stone
+          { label: "Drop the grey stone in", next: "well_stone", free: false, requiresFlag: "stoleStone", setFlag: "droppedStone", clearFlag: "stoleStone" },
           { label: "Go back", next: "yard", free: true, tag: null }
         ]
+      },
+      well_listen: {
+        text: "You lean over the edge and listen. At first, there is nothing. Then, very faintly, you hear a sound. It sounds like someone humming. Or maybe it's just the wind moving through the stones.",
+        choices: [{ label: "Go back", next: "well", free: true, tag: null }]
       },
       well_look: {
         text: "It smells like wet stone and deep earth. The water is a long way down. You can see a pale circle of it, reflecting the sky.",
@@ -618,12 +642,21 @@
           onAction: function() { writeJournal("I dropped the tarnished coin into the well. I never heard it hit the water."); }
         }]
       },
+      // NEW: The Stone in the Well
+      well_stone: {
+        text: "You drop Ivy's grey stone into the dark. You wait for the splash, but it never comes. Instead, a few seconds later, a warm gust of air rises up from the well. It smells like summer.",
+        choices: [{ 
+          label: "Go back", next: "well", free: true, tag: null,
+          onAction: function() { writeJournal("I dropped Ivy's stone into the well. A warm wind rose up."); }
+        }]
+      },
       ivy: {
         getText: function() {
           const season = getSeason();
           let t = "";
           if (!state.flags.metIvy) t = "Ivy opens the door. She is holding a lamp she doesn't need. \"You're late,\" she says, like she's been expecting you for years.";
           else if (state.flags.isSick) t = "Ivy looks at you. \"You're pale. You've been standing in the rain, haven't you?\"";
+          else if (state.flags.droppedStone) t = "Ivy is at her table. She doesn't look up. \"You dropped the stone in the well. I felt it.\"";
           else if (state.flags.stoleStone) t = "Ivy is at her table. She doesn't look up. \"You took a day. I hope you needed it.\"";
           else {
             t = "Ivy is at her table. She doesn't look up. \"Still here, then?\"";
@@ -708,7 +741,6 @@
             t += "\n\nThe morning is unusually quiet. You don't hear the bird.";
           }
           
-          // Add the season to the morning report
           t += "\n\nIt is " + getSeason() + ".";
           
           return t;
