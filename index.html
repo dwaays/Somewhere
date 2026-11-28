@@ -116,7 +116,8 @@
       daysAway: 0,
       weather: "clear",
       dailyEvent: "none",
-      sickDays: 0 
+      sickDays: 0,
+      history: [] // NEW: The Journal Memory
     };
 
     function save() {
@@ -134,6 +135,7 @@
         if (!state.weather) state.weather = "clear";
         if (!state.dailyEvent) state.dailyEvent = "none";
         if (!state.sickDays) state.sickDays = 0;
+        if (!state.history) state.history = []; // Load the journal
       }
     }
 
@@ -151,7 +153,7 @@
         localStorage.removeItem("somewhere_save");
         state = {
           day: 1, actionsLeft: 3, lastPlayedAt: Date.now(),
-          sceneId: "room", flags: {}, daysAway: 0, weather: "clear", dailyEvent: "none", sickDays: 0
+          sceneId: "room", flags: {}, daysAway: 0, weather: "clear", dailyEvent: "none", sickDays: 0, history: []
         };
         save();
         location.reload();
@@ -189,6 +191,15 @@
       else if (roll < 0.6) state.dailyEvent = "gift";
       else if (roll < 0.8) state.dailyEvent = "silent_bird";
       else state.dailyEvent = "none";
+    }
+
+    // NEW: Function to write in the journal
+    function writeJournal(text) {
+      // Check if it's already written so we don't spam the journal
+      const entry = "Day " + state.day + ": " + text;
+      if (!state.history.includes(entry)) {
+        state.history.push(entry);
+      }
     }
 
     const scenes = {
@@ -249,11 +260,27 @@
         choices: [{ label: "Wake up", next: "morning", free: true, tag: null }]
       },
       bookshelf: {
-        text: "A crooked wooden shelf is nailed to the wall. There is only one book on it. The cover is blank and made of thick, dark leather.",
+        text: "A crooked wooden shelf is nailed to the wall. There is a book from a previous resident, and a blank journal with your name on it.",
         choices: [
-          { label: "Read the book", next: "book_read_1", free: true, tag: "read" },
+          { label: "Read the old book", next: "book_read_1", free: true, tag: "read" },
+          // NEW: The Journal Choice
+          { label: "Read your own journal", next: "journal", free: true, tag: "read" },
           { label: "Go back", next: "room", free: true, tag: null }
         ]
+      },
+      // NEW: The Journal Scene
+      journal: {
+        getText: function() {
+          if (state.history.length === 0) {
+            return "You open the blank journal. The pages are empty. Your story here hasn't started yet.";
+          }
+          let t = "You open your journal. The pages are filled with your own handwriting.\n\n";
+          state.history.forEach(function(entry) {
+            t += entry + "\n";
+          });
+          return t;
+        },
+        choices: [{ label: "Close the journal", next: "bookshelf", free: true, tag: null }]
       },
       book_read_1: {
         text: "Page 1. The handwriting is neat.\n\n\"I arrived today. The woman with the lamp says the room is mine. I don't believe her. But I am tired. I will sleep.\"",
@@ -280,7 +307,11 @@
       },
       drawer_open: {
         text: "The key turns with a stiff click. Inside the drawer is a single photograph. It's a picture of the leaning tree in the yard, but it's summer, and the tree is straight.",
-        choices: [{ label: "Go back", next: "room", free: true, tag: null, setFlag: "openedDrawer" }]
+        choices: [{ 
+          label: "Go back", next: "room", free: true, tag: null, 
+          setFlag: "openedDrawer", 
+          onAction: function() { writeJournal("I unlocked the drawer and found a photograph of the tree when it was straight."); }
+        }]
       },
       paint: {
         text: "The paint is brighter than the rest of the wall. Someone lived here long enough for the wall to fade around their picture.",
@@ -291,7 +322,11 @@
           return "A note, in handwriting that isn't yours. \"The room is yours now. Feed the bird. Don't trust the man with the cart. — S.\"";
         },
         choices: [
-          { label: "Keep the note", next: "room", free: true, tag: null, setFlag: "sawNote" },
+          { 
+            label: "Keep the note", next: "room", free: true, tag: null, 
+            setFlag: "sawNote", 
+            onAction: function() { writeJournal("I found a note from S. warning me about the man with the cart."); }
+          },
           { label: "Leave it", next: "room", free: true, tag: null }
         ]
       },
@@ -334,16 +369,27 @@
           { label: "Look at the stone wall", next: "founder_wall", free: true, tag: "look" },
           { label: "Follow the grey hare", next: "hare_secret", free: false, requiresAllFlags: ["birdFed", "stoleStone"] },
           { label: "Go to the ruined library", next: "library", free: false },
-          { label: "Pick up the feather", next: "yard", free: false, setFlag: "foundFeather" },
+          { 
+            label: "Pick up the feather", next: "yard", free: false, 
+            setFlag: "foundFeather", 
+            onAction: function() { writeJournal("I found a feather stuck in the bark of the leaning tree."); }
+          },
           { label: "Approach the man with the cart", next: "yard_cart", free: false },
           { label: "Go to the old stone well", next: "well", free: false },
-          { label: "Stand in the rain", next: "catch_cold", free: false, requiresFlag: "notSickYet", requiresWeather: "rain" },
+          { 
+            label: "Stand in the rain", next: "catch_cold", free: false, 
+            requiresFlag: "notSickYet", requiresWeather: "rain" 
+          },
           { label: "Go back inside", next: "room", free: true, tag: null }
         ]
       },
       catch_cold: {
         text: "You stand in the freezing rain until your clothes are soaked through. It feels good for a moment. Then the shivering starts. You have caught a cold.",
-        choices: [{ label: "Go inside", next: "room", free: true, tag: null, setFlag: "isSick", clearFlag: "notSickYet" }]
+        choices: [{ 
+          label: "Go inside", next: "room", free: true, tag: null, 
+          setFlag: "isSick", clearFlag: "notSickYet",
+          onAction: function() { writeJournal("I stood in the freezing rain and caught a cold."); }
+        }]
       },
       library: {
         text: "The ruined library is half-collapsed. The roof is gone, and the rain has rotted most of the shelves. But three books are still dry, sitting on a stone table.",
@@ -389,7 +435,11 @@
       hare_room: {
         text: "It is a small cellar. It smells like earth. There is a table with a single candle burning. On the table is a letter addressed to you, and a brass compass that points to nothing.",
         choices: [
-          { label: "Take the compass", next: "yard", free: true, tag: null, setFlag: "hasCompass" },
+          { 
+            label: "Take the compass", next: "yard", free: true, tag: null, 
+            setFlag: "hasCompass",
+            onAction: function() { writeJournal("I followed the grey hare to a cellar and took a compass that points to nothing."); }
+          },
           { label: "Read the letter", next: "hare_letter", free: true, tag: "read" }
         ]
       },
@@ -422,7 +472,11 @@
       },
       yard_tree_photo: {
         text: "You hold the photograph up to the bark. The tree in the picture is straight. There is a person standing beside it, wearing a coat exactly like yours. When you lower the photo, the yard is empty.",
-        choices: [{ label: "Go back", next: "yard", free: true, tag: null, setFlag: "checkedPhoto" }]
+        choices: [{ 
+          label: "Go back", next: "yard", free: true, tag: null, 
+          setFlag: "checkedPhoto",
+          onAction: function() { writeJournal("I held the photograph up to the tree and saw a figure wearing my coat."); }
+        }]
       },
       yard_bird: {
         getText: function() {
@@ -437,19 +491,33 @@
           return t;
         },
         choices: [
-          { label: "Feed it the bread", next: "bird_fed", free: false, requiresFlag: "hasBread" },
-          { label: "Take the shiny thing", next: "take_key", free: false, requiresFlag: "birdFed" },
+          { 
+            label: "Feed it the bread", next: "bird_fed", free: false, 
+            requiresFlag: "hasBread" 
+          },
+          { 
+            label: "Take the shiny thing", next: "take_key", free: false, 
+            requiresFlag: "birdFed" 
+          },
           { label: "Just watch it", next: "yard", free: true, tag: "look" },
           { label: "Go back", next: "yard", free: true, tag: null }
         ]
       },
       bird_fed: {
         text: "You crumble the bread on the branch. The bird hops down and eats. It doesn't fly away when you move. It just stays.",
-        choices: [{ label: "Go back", next: "yard", free: true, tag: null, setFlag: "birdFed", clearFlag: "hasBread" }]
+        choices: [{ 
+          label: "Go back", next: "yard", free: true, tag: null, 
+          setFlag: "birdFed", clearFlag: "hasBread",
+          onAction: function() { writeJournal("I fed the little brown bird."); }
+        }]
       },
       take_key: {
         text: "You reach out slowly. The bird doesn't move. You pick up a small, heavy iron key. It's cold.",
-        choices: [{ label: "Go back", next: "yard", free: true, tag: null, setFlag: "hasKey" }]
+        choices: [{ 
+          label: "Go back", next: "yard", free: true, tag: null, 
+          setFlag: "hasKey",
+          onAction: function() { writeJournal("The bird left a small iron key on the branch. I took it."); }
+        }]
       },
       yard_cart: {
         getText: function() {
@@ -460,7 +528,10 @@
           return t;
         },
         choices: [
-          { label: "Trade the feather for a coin", next: "cart_trade", free: true, requiresFlag: "foundFeather", tag: "talk" },
+          { 
+            label: "Trade the feather for a coin", next: "cart_trade", free: true, 
+            requiresFlag: "foundFeather", tag: "talk" 
+          },
           { label: "Ask him what he's selling", next: "cart_talk", free: true, tag: "talk" },
           { label: "Ask about the coat in the cart", next: "cart_coat", free: true, tag: "talk" },
           { label: "Look closely at the cart", next: "cart_look", free: true, tag: "look" },
@@ -473,7 +544,11 @@
       },
       cart_trade: {
         text: "You hand him the feather. He looks at it for a long time. He puts it in a small wooden box and closes the lid. \"For the well,\" he says, handing you a tarnished coin. \"It's what she would have wanted.\"",
-        choices: [{ label: "Go back", next: "yard_cart", free: true, tag: null, setFlag: "hasCoin", clearFlag: "foundFeather" }]
+        choices: [{ 
+          label: "Go back", next: "yard_cart", free: true, tag: null, 
+          setFlag: "hasCoin", clearFlag: "foundFeather",
+          onAction: function() { writeJournal("I traded the feather to the man with the cart for a tarnished coin."); }
+        }]
       },
       cart_talk: {
         text: "\"I don't sell things,\" the man says. His voice sounds like dry leaves. \"I keep things safe. For people who leave. If you ever leave, I can keep your things safe.\"",
@@ -492,7 +567,10 @@
         choices: [
           { label: "Look down into the well", next: "well_look", free: true, tag: "look" },
           { label: "Shout your name into it", next: "well_shout", free: false, setFlag: "shoutedName" },
-          { label: "Drop a coin in", next: "well_coin", free: false, requiresFlag: "hasCoin", setFlag: "droppedCoin", clearFlag: "hasCoin" },
+          { 
+            label: "Drop a coin in", next: "well_coin", free: false, 
+            requiresFlag: "hasCoin", setFlag: "droppedCoin", clearFlag: "hasCoin" 
+          },
           { label: "Go back", next: "yard", free: true, tag: null }
         ]
       },
@@ -502,11 +580,17 @@
       },
       well_shout: {
         text: "You shout your name. The well doesn't echo it back. The silence that follows is very long.",
-        choices: [{ label: "Go back", next: "well", free: true, tag: null }]
+        choices: [{ 
+          label: "Go back", next: "well", free: true, tag: null,
+          onAction: function() { writeJournal("I shouted my name into the well. It didn't echo back."); }
+        }]
       },
       well_coin: {
         text: "The coin falls for a long time. You never hear it hit the water. You wait, but the sound doesn't come.",
-        choices: [{ label: "Go back", next: "well", free: true, tag: null }]
+        choices: [{ 
+          label: "Go back", next: "well", free: true, tag: null,
+          onAction: function() { writeJournal("I dropped the tarnished coin into the well. I never heard it hit the water."); }
+        }]
       },
       ivy: {
         getText: function() {
@@ -516,7 +600,11 @@
           return "Ivy is at her table. She doesn't look up. \"Still here, then?\"";
         },
         choices: [
-          { label: "Ask her about the room", next: "ivy_room", free: true, tag: "talk", setFlag: "metIvy" },
+          { 
+            label: "Ask her about the room", next: "ivy_room", free: true, tag: "talk", 
+            setFlag: "metIvy",
+            onAction: function() { writeJournal("I met Ivy. She has been expecting me."); }
+          },
           { label: "Ask her for medicine", next: "ivy_cure", free: true, tag: "talk", requiresFlag: "isSick" },
           { label: "Ask about the bird", next: "ivy_bird", free: true, tag: "talk" },
           { label: "Ask about the man with the cart", next: "ivy_cart", free: true, tag: "talk" },
@@ -528,7 +616,11 @@
       ivy_cure: {
         text: "Ivy nods. She goes to the fireplace and mixes some dried leaves and dark powder into a cup. \"Drink this. It tastes like the bottom of a well, but it will clear your chest.\"",
         choices: [
-          { label: "Drink the tea", next: "room", free: true, tag: null, clearFlag: "isSick" }
+          { 
+            label: "Drink the tea", next: "room", free: true, tag: null, 
+            clearFlag: "isSick",
+            onAction: function() { writeJournal("Ivy cured my cold with a bitter tea."); }
+          }
         ]
       },
       ivy_bird: {
@@ -556,7 +648,11 @@
       },
       ivy_house_take: {
         text: "You put a smooth grey stone in your pocket. It is heavier than it looks. When you look back, Ivy is watching you. She doesn't stop you.",
-        choices: [{ label: "Go back", next: "ivy", free: true, tag: null, setFlag: "stoleStone" }]
+        choices: [{ 
+          label: "Go back", next: "ivy", free: true, tag: null, 
+          setFlag: "stoleStone",
+          onAction: function() { writeJournal("I stole a grey stone from Ivy's mantelpiece. She watched me do it."); }
+        }]
       },
       morning: {
         getText: function() {
@@ -568,6 +664,7 @@
               state.day += 5; 
               state.actionsLeft = 3;
               state.sceneId = "new_day";
+              writeJournal("I was sick for five days. I lost time.");
               return "You were sick for five days. When you finally wake up, the sickness is gone, but you have lost almost a week. The room is dusty. The bread on the step is hard as stone. Time moved without you.";
             }
             return "While you were asleep: you cough through the night. You feel weak. You have 2 actions today.";
@@ -667,6 +764,11 @@
           if (!choice.free) state.actionsLeft--;
           if (choice.setFlag) state.flags[choice.setFlag] = true; 
           if (choice.clearFlag) state.flags[choice.clearFlag] = false;
+          
+          // NEW: Execute the journal writing if the choice has it
+          if (choice.onAction) {
+            choice.onAction();
+          }
           
           state.sceneId = choice.next; 
           save(); 
