@@ -586,11 +586,10 @@
         getText: function() {
           if (state.flags.isSick) {
             state.sickDays++;
-            // NEW: The punishment is losing time, not dying
             if (state.sickDays >= 5) {
               state.flags.isSick = false;
               state.sickDays = 0;
-              state.day += 5; // You lost 5 days!
+              state.day += 5; 
               state.actionsLeft = 3;
               state.sceneId = "new_day";
               return "You were sick for five days. When you finally wake up, the sickness is gone, but you have lost almost a week. The room is dusty. The bread on the step is hard as stone. Time moved without you.";
@@ -632,14 +631,21 @@
         text: "The light is different. You are awake.",
         choices: [{ label: "Get up", next: "room", free: true, tag: null }]
       },
+      // THE ULTIMATE ENDING ENGINE
       ending: {
         getText: function() {
           let t = "The road comes back. It is a real road now. You walk until the wall is gone.\n\n";
-          t += "You look back once. You remember the room. ";
-          if (state.flags.birdFed) t += "You remember the bird. It is still there, waiting. ";
-          if (state.flags.openedDrawer) t += "You remember the photograph, and the person in your coat. ";
-          if (state.flags.stoleStone) t += "You remember the day you took. It was a heavy thing. ";
-          if (state.flags.hasCompass) t += "You hold the brass compass. It is pointing back the way you came. ";
+          
+          if (state.flags.hasCompass) {
+            t += "You are the Explorer.\n\nYou hold the brass compass. It is pointing back the way you came. You don't follow it. You keep walking. But you know that as long as you have it, you will never truly be lost. The world is wide, and you have the map.";
+          } else if (state.flags.stoleStone) {
+            t += "You are the Thief.\n\nYour pocket is heavy with the grey stone. You took a day from Ivy, and you carry it with you. It ticks softly. You don't know if it is keeping time or wasting it. You walk faster. The road is cold.";
+          } else if (state.flags.birdFed) {
+            t += "You are the Keeper.\n\nYou look back at the leaning tree. The bird is there, sitting on the branch. It doesn't follow you. But it knows your name. You left the key in the drawer. You left the room exactly as you found it. You are ready to go.";
+          } else {
+            t += "You are the Ghost.\n\nYou didn't leave a mark. You didn't solve the mystery. You just stayed in the room, read a book, watched the rain, and slept. You are leaving now, and the house will not remember you. That's okay. It was just somewhere.";
+          }
+          
           t += "\n\nYou leave the coat in the cart. Someone else will need it.";
           t += "\n\nSOMEWHERE is a place you were. It will remember you.";
           return t;
