@@ -119,6 +119,8 @@
           return t;
         },
         choices: [
+          // NEW: Look at the pin
+          { label: "Look closely at the pin", next: "room_pin", free: true, tag: "look" },
           { label: "Look at the clean paint", next: "paint", free: true, tag: "look" },
           { label: "Look under the mattress", next: "mattress", free: true, tag: "look" },
           { label: "Open the drawer", next: "drawer_open", free: false, requiresFlag: "hasKey" },
@@ -127,6 +129,10 @@
           { label: "Go out to the yard", next: "yard", free: false },
           { label: "Walk out past the wall", next: "leave", free: false }
         ]
+      },
+      room_pin: {
+        text: "It's just a pin. You touch it. It's cold. You wonder what picture hung there, and why someone took the picture but left the pin behind.",
+        choices: [{ label: "Go back", next: "room", free: true, tag: null }]
       },
       drawer_open: {
         text: "The key turns with a stiff click. Inside the drawer is a single photograph. It's a picture of the leaning tree in the yard, but it's summer, and the tree is straight.",
@@ -181,12 +187,10 @@
           return t;
         },
         choices: [
-          // NEW: The Photograph scene
           { label: "Hold the photograph against the tree", next: "yard_tree_photo", free: true, requiresFlag: "openedDrawer", tag: "look" },
           { label: "Go back", next: "yard", free: true, tag: null }
         ]
       },
-      // NEW: The Photograph payoff
       yard_tree_photo: {
         text: "You hold the photograph up to the bark. The tree in the picture is straight. There is a person standing beside it, wearing a coat exactly like yours. When you lower the photo, the yard is empty.",
         choices: [{ label: "Go back", next: "yard", free: true, tag: null }]
@@ -230,14 +234,19 @@
           return t;
         },
         choices: [
-          // NEW: Trade the feather
           { label: "Trade the feather for a coin", next: "cart_trade", free: true, requiresFlag: "foundFeather", tag: "talk" },
           { label: "Ask him what he's selling", next: "cart_talk", free: true, tag: "talk" },
+          // NEW: Ask about the coat
+          { label: "Ask about the coat in the cart", next: "cart_coat", free: true, tag: "talk" },
           { label: "Look closely at the cart", next: "cart_look", free: true, tag: "look" },
           { label: "Walk away", next: "yard", free: true, tag: null }
         ]
       },
-      // NEW: The Trade
+      // NEW: Cart Man Coat Scene
+      cart_coat: {
+        text: "\"It's yours,\" the man says. \"Or it will be. Everything in the cart is waiting for someone to leave it behind. That's what I do. I wait for the things people forget.\"",
+        choices: [{ label: "Go back", next: "yard_cart", free: true, tag: null }]
+      },
       cart_trade: {
         text: "You hand him the feather. He looks at it for a long time. He puts it in a small wooden box and closes the lid. \"For the well,\" he says, handing you a tarnished coin. \"It's what she would have wanted.\"",
         choices: [{ label: "Go back", next: "yard_cart", free: true, tag: null, setFlag: "hasCoin", clearFlag: "foundFeather" }]
@@ -290,9 +299,16 @@
         },
         choices: [
           { label: "Ask her about the room", next: "ivy_room", free: true, tag: "talk", setFlag: "metIvy" },
+          // NEW: Ask about the stones
+          { label: "Ask about the stones on the mantelpiece", next: "ivy_stones", free: true, requiresFlag: "metIvy", tag: "talk" },
           { label: "Look around her house", next: "ivy_house", free: true, tag: "look" },
           { label: "Go back", next: "room", free: true, tag: null }
         ]
+      },
+      // NEW: Ivy Stones Scene
+      ivy_stones: {
+        text: "\"One for every year I've been here,\" Ivy says. \"Or every year I've been waiting. I forget which.\" She touches one. \"They don't get heavier. They just get older.\"",
+        choices: [{ label: "Go back", next: "ivy", free: true, tag: null }]
       },
       ivy_room: {
         text: "\"That picture was of the last person who had your room. " +
@@ -303,12 +319,10 @@
       ivy_house: {
         text: "A single chair by a cold fireplace. On the mantelpiece, a row of smooth grey stones. There are twelve of them. The room smells like old smoke and rain.",
         choices: [
-          // NEW: Steal a stone
           { label: "Take one of the stones", next: "ivy_house_take", free: false, requiresFlag: "metIvy" },
           { label: "Go back", next: "ivy", free: true, tag: null }
         ]
       },
-      // NEW: The Stone payoff
       ivy_house_take: {
         text: "You put a smooth grey stone in your pocket. It is heavier than it looks. When you look back, Ivy is watching you. She doesn't stop you.",
         choices: [{ label: "Go back", next: "ivy", free: true, tag: null, setFlag: "stoleStone" }]
