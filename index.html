@@ -60,8 +60,9 @@
   <p id="text"></p>
   <div id="choices"></div>
 
+  <!-- YOUR NEW LIVE LINK -->
   <div id="support">
-    <a href="javascript:void(0)">Become a Founder</a>
+    <a href="https://myhappr.com/somewheregame" target="_blank">Become a Founder</a>
   </div>
 
   <script>
@@ -113,16 +114,24 @@
           if (state.flags.sawNote) {
             t += " You know about S. now. The note is still in your pocket.";
           }
+          if (state.flags.hasKey && !state.flags.openedDrawer) {
+            t += " There is a small locked drawer under the window.";
+          }
           return t;
         },
         choices: [
           { label: "Look at the clean paint", next: "paint", free: true, tag: "look" },
           { label: "Look under the mattress", next: "mattress", free: true, tag: "look" },
+          { label: "Open the drawer", next: "drawer_open", free: false, requiresFlag: "hasKey" },
           { label: "Open the window", next: "window", free: false },
           { label: "Go see Ivy", next: "ivy", free: false },
           { label: "Go out to the yard", next: "yard", free: false },
           { label: "Walk out past the wall", next: "leave", free: false }
         ]
+      },
+      drawer_open: {
+        text: "The key turns with a stiff click. Inside the drawer is a single photograph. It's a picture of the leaning tree in the yard, but it's summer, and the tree is straight.",
+        choices: [{ label: "Go back", next: "room", free: true, tag: null, setFlag: "openedDrawer" }]
       },
       paint: {
         text: "The paint is brighter than the rest of the wall. " +
@@ -157,7 +166,7 @@
         },
         choices: [
           { label: "Look at the tree", next: "yard_tree", free: true, tag: "look" },
-          { label: "Look at the bird on the tree", next: "yard_bird", free: true, tag: "look" },
+          { label: "Look at the bird", next: "yard_bird", free: true, tag: "look" },
           { label: "Pick up the feather", next: "yard", free: false, setFlag: "foundFeather" },
           { label: "Approach the man with the cart", next: "yard_cart", free: false },
           { label: "Go to the old stone well", next: "well", free: false },
@@ -171,16 +180,21 @@
       yard_bird: {
         getText: function() {
           let t = "A small brown bird sits on a low branch of the leaning tree. It's watching you.";
+          
           if (state.flags.hasBread && !state.flags.birdFed) {
             t += " It keeps looking at the bread in your hand.";
           }
-          if (state.flags.birdFed) {
+          if (state.flags.birdFed && !state.flags.hasKey) {
+            t += " It chirps softly. It remembers you. There is something shiny on the branch next to it.";
+          }
+          if (state.flags.hasKey) {
             t += " It chirps softly. It remembers you.";
           }
           return t;
         },
         choices: [
           { label: "Feed it the bread", next: "bird_fed", free: false, requiresFlag: "hasBread" },
+          { label: "Take the shiny thing", next: "take_key", free: false, requiresFlag: "birdFed" },
           { label: "Just watch it", next: "yard", free: true, tag: "look" },
           { label: "Go back", next: "yard", free: true, tag: null }
         ]
@@ -188,6 +202,10 @@
       bird_fed: {
         text: "You crumble the bread on the branch. The bird hops down and eats. It doesn't fly away when you move. It just stays.",
         choices: [{ label: "Go back", next: "yard", free: true, tag: null, setFlag: "birdFed", clearFlag: "hasBread" }]
+      },
+      take_key: {
+        text: "You reach out slowly. The bird doesn't move. You pick up a small, heavy iron key. It's cold.",
+        choices: [{ label: "Go back", next: "yard", free: true, tag: null, setFlag: "hasKey" }]
       },
       yard_cart: {
         getText: function() {
@@ -198,7 +216,6 @@
           return t;
         },
         choices: [
-          // FIXED: Talking is now free
           { label: "Ask him what he's selling", next: "cart_talk", free: true, tag: "talk" },
           { label: "Look closely at the cart", next: "cart_look", free: true, tag: "look" },
           { label: "Walk away", next: "yard", free: true, tag: null }
