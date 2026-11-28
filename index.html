@@ -84,9 +84,9 @@
       
       if (diffDays > 0) {
         state.day += diffDays;
-        state.daysAway = diffDays; // Remember how long they were gone
+        state.daysAway = diffDays;
         state.actionsLeft = 3;
-        state.sceneId = "morning"; // Force them to start at the morning scene
+        state.sceneId = "morning";
       }
     }
 
@@ -102,13 +102,17 @@
           return t;
         },
         choices: [
-          { label: "Go out to the yard", next: "yard", free: false })
+          { label: "Look at the square of clean paint", next: "paint", free: true },
+          { label: "Look under the mattress", next: "mattress", free: true },
+          { label: "Open the window", next: "window", free: false },
+          { label: "Go see Ivy", next: "ivy", free: false },
+          { label: "Go out to the yard", next: "yard", free: false },
+          { label: "Walk out past the wall", next: "leave", free: false }
         ]
       },
       yard: {
         getText: function() {
           let t = "The yard is mostly mud and a single tree that leans too far to the left. The wall with the door is behind you.";
-          // The memory rule: if they did something before, add a line at the end.
           if (state.flags.foundFeather) {
             t += " The feather you found is still stuck in the bark of the tree.";
           }
@@ -120,18 +124,9 @@
           { label: "Go back inside", next: "room", free: true }
         ]
       },
-      
       yard_tree: {
         text: "The tree has deep cuts in the bark. Someone tried to carve their name here a long time ago. It's half-finished.",
         choices: [{ label: "Go back", next: "yard", free: true }]
-      },
-        choices: [
-          { label: "Look at the square of clean paint", next: "paint", free: true },
-          { label: "Look under the mattress", next: "mattress", free: true },
-          { label: "Open the window", next: "window", free: false },
-          { label: "Go see Ivy", next: "ivy", free: false },
-          { label: "Walk out past the wall", next: "leave", free: false }
-        ]
       },
       paint: {
         text: "The paint is brighter than the rest of the wall. " +
@@ -162,12 +157,7 @@
           return "Ivy is at her table. She doesn't look up. \"Still here, then?\"";
         },
         choices: [
-          { 
-            label: "Ask her about the room", 
-            next: "ivy_room", 
-            free: true, 
-            setFlag: "metIvy" 
-          },
+          { label: "Ask her about the room", next: "ivy_room", free: true, setFlag: "metIvy" },
           { label: "Go back", next: "room", free: true }
         ]
       },
@@ -190,17 +180,13 @@
         text: "Three days out. You've eaten whatever you could find. " +
               "You slept in a ditch. You think about the square of clean " +
               "paint more than you should.",
-        choices: [
-          { label: "Turn back", next: "return", free: false }
-        ]
+        choices: [{ label: "Turn back", next: "return", free: false }]
       },
       return: {
         text: "The wall is there. The door is open. Ivy doesn't say " +
               "\"I told you.\" She says, \"You left. That's fine. " +
               "That's what makes it yours.\"",
-        choices: [
-          { label: "Hang something on the pin", next: "room", free: true, setFlag: "hungItem" }
-        ]
+        choices: [{ label: "Hang something on the pin", next: "room", free: true, setFlag: "hungItem" }]
       },
       morning: {
         getText: function() {
@@ -236,14 +222,12 @@
       const box = document.getElementById("choices");
       box.innerHTML = ""; 
 
-      // Reset actions if it's a new day, clear the daysAway flag
       if (state.sceneId === "new_day") {
         state.actionsLeft = 3;
         state.daysAway = 0; 
         document.getElementById("actions").textContent = "Day " + state.day + " — Actions left: 3";
       }
 
-      // Force sleep if out of actions
       if (state.actionsLeft <= 0 && state.sceneId !== "new_day" && state.sceneId !== "morning") {
         const sleepBtn = document.createElement("button");
         sleepBtn.innerHTML = "Sleep <span class='tag'>rest</span>";
