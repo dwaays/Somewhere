@@ -74,6 +74,9 @@
       const saved = localStorage.getItem("somewhere_save");
       if (saved) {
         state = JSON.parse(saved);
+        // THE FIX: If you have an old save without a memory box, create one.
+        if (!state.flags) state.flags = {};
+        if (!state.actionsLeft) state.actionsLeft = 3;
       }
     }
 
