@@ -42,7 +42,6 @@
       font-size: 13px;
       font-style: italic;
     }
-    /* NEW: Styling for the Support link */
     #support {
       margin-top: 60px;
       text-align: center;
@@ -61,9 +60,9 @@
   <p id="text"></p>
   <div id="choices"></div>
 
-  <!-- NEW: The Founder / Support Link -->
+  <!-- The Founder Link. It won't reload the page anymore. -->
   <div id="support">
-    <a href="#" target="_blank">Become a Founder</a>
+    <a href="javascript:void(0)">Become a Founder</a>
   </div>
 
   <script>
@@ -213,7 +212,6 @@
         text: "Inside the cart is a hairbrush, a broken pocket watch, and a coat that looks exactly like yours, but older.",
         choices: [{ label: "Go back", next: "yard_cart", free: true, tag: null }]
       },
-      // NEW: The Well
       well: {
         getText: function() {
           let t = "An old stone well sits at the edge of the yard. The rope is gone. You can't see the bottom.";
@@ -251,6 +249,7 @@
         },
         choices: [
           { label: "Ask her about the room", next: "ivy_room", free: true, tag: "talk", setFlag: "metIvy" },
+          { label: "Look around her house", next: "ivy_house", free: true, tag: "look" },
           { label: "Go back", next: "room", free: true, tag: null }
         ]
       },
@@ -258,7 +257,12 @@
         text: "\"That picture was of the last person who had your room. " +
               "They left it behind. People leave things behind here. " +
               "That's the whole point of the place.\"",
-        choices: [{ label: "Go back", next: "room", free: true, tag: null }]
+        choices: [{ label: "Go back", next: "ivy", free: true, tag: null }]
+      },
+      // NEW: Ivy's House scene
+      ivy_house: {
+        text: "A single chair by a cold fireplace. On the mantelpiece, a row of smooth grey stones. There are twelve of them. The room smells like old smoke and rain.",
+        choices: [{ label: "Go back", next: "ivy", free: true, tag: null }]
       },
       leave: {
         text: "You walk out past the wall that shouldn't have a wall. " +
