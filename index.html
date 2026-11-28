@@ -199,9 +199,10 @@
                  "Still warm. She didn't knock.";
         },
         choices: [
-          { label: "Eat it", next: "new_day", free: false },
-          { label: "Save it", next: "new_day", free: false },
-          { label: "Go and thank her", next: "ivy", free: false }
+          // FIXED: Changed these from "free: false" to "free: true"
+          { label: "Eat it", next: "new_day", free: true },
+          { label: "Save it", next: "new_day", free: true },
+          { label: "Go and thank her", next: "ivy", free: true }
         ]
       },
       new_day: {
@@ -233,6 +234,7 @@
         sleepBtn.innerHTML = "Sleep <span class='tag'>rest</span>";
         sleepBtn.onclick = function() {
           state.day++;
+          state.actionsLeft = 3; // FIXED: Reset actions immediately upon sleeping
           state.sceneId = "morning";
           save();
           show();
@@ -264,6 +266,7 @@
         sleepBtn.innerHTML = "Sleep early <span class='tag'>rest</span>";
         sleepBtn.onclick = function() { 
           state.day++;
+          state.actionsLeft = 3; // FIXED: Reset actions immediately upon sleeping
           state.sceneId = "morning"; 
           save();
           show();
