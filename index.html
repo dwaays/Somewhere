@@ -23,9 +23,8 @@ button.choice:hover{border-color:var(--dim)}
 #text.fade{animation:fadein 1.2s ease}
 #fx{position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:-1;opacity:0;transition:opacity 2s}
 body.fog #fx{opacity:1;background:radial-gradient(ellipse at 30% 40%,rgba(255,255,255,.07),transparent 60%),radial-gradient(ellipse at 75% 70%,rgba(255,255,255,.06),transparent 55%);background-size:160% 160%;animation:drift 50s ease-in-out infinite alternate}
-body.rain #fx{opacity:.09;background:repeating-linear-gradient(100deg,#bcd2f0 0 1px,transparent 1px 13px);animation:rain 2.4s linear infinite}
+body.rain #fx{opacity:0}
 @keyframes drift{from{background-position:0 0}to{background-position:100% 60%}}
-@keyframes rain{to{background-position:-26px 260px}}
 @media (prefers-reduced-motion:reduce){#text.fade,body.fog #fx,body.rain #fx{animation:none}}
 </style>
 </head>
@@ -193,7 +192,7 @@ let DEV = false;
 let prefs = { sound: 0, theme: "default", unlocks: [] };
 try { prefs = Object.assign(prefs, JSON.parse(localStorage.getItem("somewhere_prefs") || "{}")); } catch (e) {}
 function savePrefs() { try { localStorage.setItem("somewhere_prefs", JSON.stringify(prefs)); } catch (e) {} }
-let soundOn = !!prefs.sound, audioCtx = null;
+let soundOn = !!prefs.sound, audioCtx = null, ambient = null, ambientFor = "";
 const THEME_NAMES = { default: "Seasons", dawn: "Dawn", parchment: "Parchment", midnight: "Midnight" };
 const THEMES = {
   dawn: { bg: "#241b1c", fg: "#f2e4d8", dim: "#8f7a72", line: "#4a3a3a" },
@@ -234,6 +233,7 @@ function applyAtmosphere() {
   const a = document.getElementById("looklink"), b2 = document.getElementById("soundlink");
   if (a) a.textContent = "Look: " + (THEME_NAMES[prefs.theme] || "Seasons");
   if (b2) b2.textContent = "Sound: " + (soundOn ? "on" : "off");
+  if (soundOn && audioCtx && ambientFor !== w) startAmbient();
 }
 function initAudio() {
   try {
@@ -242,7 +242,22 @@ function initAudio() {
     return true;
   } catch (e) { return false; }
 }
-// Environmental ambience is intentionally not synthesized. Real field recordings will be added as proper assets.
+function stopAmbient() { if (ambient) { ambient.stop(); ambient = null; } ambientFor = ""; }
+function startAmbient() {
+  stopAmbient();
+  if (!soundOn || !initAudio()) return;
+  const w = state.weather, len = audioCtx.sampleRate * 2, buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate), d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) { const x = Math.random() * 2 - 1; last = (last + 0.02 * x) / 1.02; d[i] = w === "rain" ? x * 0.4 : last * 3.5; }
+  const src = audioCtx.createBufferSource(); src.buffer = buf; src.loop = true;
+  const f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+  f.type = w === "rain" ? "highpass" : "lowpass";
+  f.frequency.value = w === "rain" ? 900 : w === "fog" ? 260 : 420;
+  g.gain.value = w === "rain" ? 0.06 : 0.05;
+  src.connect(f); f.connect(g); g.connect(audioCtx.destination); src.start();
+  ambient = { stop: function () { g.gain.setTargetAtTime(0, audioCtx.currentTime, 0.3); setTimeout(function () { try { src.stop(); } catch (e) {} }, 900); } };
+  ambientFor = w;
+}
 function tone(freq, t, dur, vol) {
   const o = audioCtx.createOscillator(), g = audioCtx.createGain();
   o.type = "sine"; o.frequency.value = freq;
@@ -259,7 +274,8 @@ function playMusicBox() {
 }
 function toggleSound() {
   soundOn = !soundOn; prefs.sound = soundOn ? 1 : 0; savePrefs();
-  if (soundOn) { if (initAudio()) { tick(); } else { soundOn = false; prefs.sound = 0; savePrefs(); } }
+  if (soundOn) { if (initAudio()) { startAmbient(); tick(); } else { soundOn = false; prefs.sound = 0; savePrefs(); } }
+  else stopAmbient();
   applyAtmosphere();
 }
 function copyCard() {
@@ -851,7 +867,7 @@ function show() {
       if (!choice.free) state.actionsLeft--;
       if (choice.setFlag) state.flags[choice.setFlag] = true;
       if (choice.clearFlag) state.flags[choice.clearFlag] = false;
-      if (soundOn) { initAudio(); tick(); }
+      if (soundOn) { initAudio(); if (!ambient) startAmbient(); tick(); }
       if (choice.onAction) choice.onAction();
       state.sceneId = typeof choice.next === "function" ? choice.next() : choice.next;
       save(); show();
