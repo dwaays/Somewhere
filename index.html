@@ -45,7 +45,7 @@ const founders = ["Daniel Botchway", "S.", "The one who fed the bird"];
 const START_FLAGS = { notSickYet: true, notMusicBoxYet: true, notHasSeedsYet: true, notBookYet: true };
 function freshState() {
   return { day: 1, actionsLeft: 3, lastPlayedAt: Date.now(), sceneId: "room", flags: Object.assign({}, START_FLAGS),
-    daysAway: 0, weather: "clear", dailyEvent: "none", sickDays: 0, dayOver: false, history: [] };
+    daysAway: 0, weather: "clear", dailyEvent: "none", sickDays: 0, dayOver: false, history: [], myTraces: [], foundNote: "" };
 }
 let state = freshState();
 
@@ -93,6 +93,9 @@ function startNewDay(n) {
     }
   }
   if (state.dailyEvent === "storm") state.actionsLeft = Math.min(state.actionsLeft, 2);
+  (state.myTraces || []).forEach(function (t) {
+    if (!t.found && state.day - t.day >= 2) { t.found = true; state.foundNote = "Someone found " + TRACE_OBJS[t.obj] + " you left " + TRACE_PLACES[t.place] + " on Day " + t.day + ". They left it where it was."; }
+  });
   state.sceneId = "morning";
   save();
 }
@@ -141,6 +144,34 @@ function devRefill() {
   if (state.sceneId === "day_end") state.sceneId = "room";
   save(); show();
 }
+// Traces: small anonymous marks left in the world. For now strangers' traces are written into the game;
+// the same functions can later read real ones from a server.
+const TRACE_OBJS = { candle: "a candle", bread: "a few crumbs of bread", flower: "a pressed flower" };
+const TRACE_PLACES = { porch: "on the porch step", well: "on the rim of the well", yard_tree: "at the roots of the leaning tree", founder_wall: "at the foot of the stone wall" };
+const TRACE_IDX = { porch: 1, well: 2, yard_tree: 3, founder_wall: 4 };
+const GHOST = {
+  porch: ["Someone has left a candle burning on the step. The wax is still soft.", "A few crumbs of bread sit on the step, arranged in a small circle.", "A pressed flower is tucked under the doormat. It is not yours."],
+  well: ["A candle stub sits on the rim of the well, still warm.", "Someone has scratched a single tally mark into the stones.", "Crumbs of bread lie on the rim. The bird is pretending not to notice."],
+  yard_tree: ["A pressed flower is wedged into one of the cuts in the bark.", "Someone has left a candle at the roots. It leans, like the tree.", "Small boot prints circle the trunk, and none lead away."],
+  founder_wall: ["A candle burns at the foot of the wall, beside a name that isn't yours.", "Someone has pressed a flower against the stone. It is already dry.", "Bread crumbs, in a line, running along the base of the wall."]
+};
+function traceText(place) {
+  let t = "";
+  const i = TRACE_IDX[place];
+  if (dayRand(30 + i) < 0.7) { const g = GHOST[place]; t += "\n\n" + g[Math.floor(dayRand(40 + i) * g.length)]; }
+  (state.myTraces || []).filter(function (x) { return x.place === place; }).slice(-2).forEach(function (x) {
+    t += "\n\nYou left " + TRACE_OBJS[x.obj] + " here on Day " + x.day + ".";
+  });
+  return t;
+}
+function leaveTrace(obj) {
+  const place = state.tracePlace;
+  state.myTraces = state.myTraces || [];
+  state.myTraces.push({ place: place, obj: obj, day: state.day });
+  if (state.myTraces.length > 30) state.myTraces.shift();
+  state.flags.traceDay = state.day;
+  writeJournal("I left " + TRACE_OBJS[obj] + " " + TRACE_PLACES[place] + ".");
+}
 function copyCard() {
   const mine = state.history.filter(function (e) { return e.indexOf("Day " + state.day + ":") === 0; }).pop();
   const ev = state.dailyEvent !== "none" ? ", " + state.dailyEvent.replace("_", " ") : "";
@@ -186,6 +217,7 @@ const C = (label, next, free, tag, x) => Object.assign({ label: label, next: nex
 const back = (n) => C("Go back", n, true, null);
 const J = (t) => ({ onAction: function () { writeJournal(t); } });
 // Book-world progress: marks the stage, remembers which day it happened, writes the journal
+const TR = (place) => C("Leave a trace here", "trace_menu", false, "trace", { hideIfToday: "traceDay", onAction: function () { state.tracePlace = place; } });
 const Y = (flags, j) => ({ onAction: function () { flags.forEach(function (k) { state.flags[k] = true; }); state.flags.ywDay = state.day; writeJournal(j); } });
 
 const scenes = {
@@ -259,7 +291,7 @@ const scenes = {
       if (state.day > 30) t += " You've been sitting on this step for a long time.";
       return t;
     },
-    choices: [C("Just sit for a while", "porch_sit", true, "rest"), C("Go back inside", "room", true, null)]
+    choices: [C("Just sit for a while", "porch_sit", true, "rest"), TR("porch"), C("Go back inside", "room", true, null)]
   },
   porch_sit: {
     getText: function () {
@@ -410,7 +442,7 @@ const scenes = {
       founders.forEach(function (n) { t += "— " + n + "\n"; });
       return t + "\nThe stone is cold, but the names feel warm.";
     },
-    choices: [back("yard")]
+    choices: [TR("founder_wall"), back("yard")]
   },
   yard_tree: {
     getText: function () {
@@ -426,6 +458,7 @@ const scenes = {
     },
     choices: [
       C("Hold the photograph against the tree", "yard_tree_photo", true, "look", { requiresFlag: "openedDrawer" }),
+      TR("yard_tree"),
       C("Carve your name into the bark", "yard_tree_carve", false, "do", { requiresDay: 50 }),
       back("yard")
     ]
@@ -503,6 +536,7 @@ const scenes = {
     },
     choices: [
       C("Look down into the well", "well_look", true, "look"),
+      TR("well"),
       C("Listen to the well", "well_listen", true, "look"),
       C("Shout your name into it", "well_shout", false, undefined, { setFlag: "shoutedName" }),
       C("Drop a coin in", "well_coin", false, undefined, { requiresFlag: "hasCoin", setFlag: "droppedCoin", clearFlag: "hasCoin" }),
@@ -587,6 +621,7 @@ const scenes = {
       if (state.dailyEvent === "gift") t += "\n\nSomeone left a small bundle of dried flowers on the step.";
       if (state.dailyEvent === "silent_bird") t += "\n\nThe morning is unusually quiet. You don't hear the bird.";
       if (f.gardenPlanted && !f.gardenDead) t += (f.gardenGrowth || 0) >= 3 ? "\n\nThrough the window, you can see the pale blue flower has bloomed." : "\n\nThrough the window, you can see your plant is still growing.";
+      if (state.foundNote) t += "\n\n" + state.foundNote;
       return t + "\n\nIt is " + getSeason() + ".";
     },
     choices: [
@@ -646,6 +681,15 @@ const scenes = {
     },
     choices: [C("Close the book", "library", true, null, { onAction: function () { state.flags.ywDone = true; state.flags.ywMark = state.flags.ywTear ? "peeled" : "traced"; state.flags.ywDay = state.day; writeJournal("I went into the yellow book and came back out. Something followed."); } })]
   },
+  trace_menu: {
+    text: "You have nothing much to give. But you could leave something small, for whoever comes next.",
+    choices: [
+      C("Light a candle", function () { return state.tracePlace; }, true, null, { onAction: function () { leaveTrace("candle"); } }),
+      C("Leave a few crumbs of bread", function () { return state.tracePlace; }, true, null, { onAction: function () { leaveTrace("bread"); } }),
+      C("Press a flower into the place", function () { return state.tracePlace; }, true, null, { onAction: function () { leaveTrace("flower"); } }),
+      C("Never mind", function () { return state.tracePlace; }, true, null)
+    ]
+  },
   new_day: { text: "The light is different. You are awake.", choices: [C("Get up", "room", true, null)] },
   day_end: {
     getText: function () {
@@ -663,14 +707,17 @@ const scenes = {
   }
 };
 
-const NO_SLEEP = ["new_day", "morning", "dream", "porch", "porch_sit", "day_end", "yw_1", "yw_2", "yw_3", "ending_gate", "ending_stay", "ending_leave", "ending_brick"];
+const NO_SLEEP = ["new_day", "morning", "dream", "porch", "porch_sit", "day_end", "yw_1", "yw_2", "yw_3", "trace_menu", "ending_gate", "ending_stay", "ending_leave", "ending_brick"];
 
 function show() {
   if (state.dayOver && !state.sceneId.startsWith("night_")) state.sceneId = "day_end";
   const scene = scenes[state.sceneId];
   document.getElementById("actions").textContent =
     state.sceneId === "day_end" ? "Day " + state.day : "Day " + state.day + " — Actions left: " + state.actionsLeft;
-  document.getElementById("text").textContent = scene.getText ? scene.getText() : scene.text;
+  let txt = scene.getText ? scene.getText() : scene.text;
+  if (TRACE_IDX[state.sceneId]) txt += traceText(state.sceneId);
+  if (state.sceneId !== "morning") state.foundNote = "";
+  document.getElementById("text").textContent = txt;
 
   const box = document.getElementById("choices");
   box.innerHTML = "";
@@ -690,6 +737,7 @@ function show() {
     const f = state.flags;
     if (choice.requiresFlag && !f[choice.requiresFlag]) return;
     if (choice.hideIfFlag && f[choice.hideIfFlag]) return;
+    if (choice.hideIfToday && f[choice.hideIfToday] === state.day) return;
     if (choice.dayAfter && !(f[choice.dayAfter] < state.day)) return;
     if (out && !choice.free) return;
     if (choice.requiresWeather && state.weather !== choice.requiresWeather) return;
@@ -708,7 +756,7 @@ function show() {
       if (choice.setFlag) state.flags[choice.setFlag] = true;
       if (choice.clearFlag) state.flags[choice.clearFlag] = false;
       if (choice.onAction) choice.onAction();
-      state.sceneId = choice.next;
+      state.sceneId = typeof choice.next === "function" ? choice.next() : choice.next;
       save(); show();
     };
     box.appendChild(button);
