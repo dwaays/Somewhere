@@ -231,6 +231,8 @@
       room: {
         getText: function() {
           let t = "One window. A bed with a frame but no mattress. A pin where a picture used to be, and a square of unfaded paint around it.";
+          if (state.day > 15) t = "The room feels less like a stranger's now. The pin is still there. The paint still faded around it.";
+          
           if (state.flags.sawNote) t += " You know about S. now. The note is still in your pocket.";
           if (state.flags.hasKey && !state.flags.openedDrawer) t += " There is a small locked drawer under the window.";
           if (state.flags.hasStoneHidden) t += " A loose floorboard sits slightly ajar.";
@@ -254,7 +256,6 @@
           { label: "Go out to the yard", next: "yard", free: false }
         ]
       },
-      // NEW: Reading the borrowed book
       borrowed_book: {
         text: "You sit on the floor by the window and open the book you brought from the library. It smells like dust and old paper. The words pull you in completely.",
         choices: [{ label: "Close the book", next: "room", free: true, tag: null }]
@@ -307,6 +308,8 @@
           if (state.weather === "rain") t += "It is raining. The water runs off the roof and makes a soft sound in the mud. The tree leans in the wind.";
           else if (state.weather === "fog") t += "The fog is thick. You can't see the tree, or the well, or the wall. The world has been erased. You are just sitting in a white room.";
           else t += "The sun is out. The mud is finally starting to dry. The tree casts a long, crooked shadow.";
+          
+          if (state.day > 30) t += " You've been sitting on this step for a long time.";
           return t;
         },
         choices: [
@@ -475,13 +478,12 @@
           onAction: function() { writeJournal("I stood in the freezing rain and caught a cold."); }
         }]
       },
-      // EXPANDED LIBRARY
       library: {
         text: "The ruined library is half-collapsed. The roof is gone, and the rain has rotted most of the shelves. But three books are still dry, sitting on a stone table.",
         choices: [
           { label: "Read 'Frankenstein'", next: "lib_frank_1", free: true, tag: "read" },
           { label: "Read the old poetry book", next: "lib_poem_1", free: true, tag: "read" },
-          { label: "Take 'Frankenstein' back to your room", next: "library", free: false, setFlag: "hasBook", onAction: function() { writeJournal("I borrowed Frankenstein from the ruined library."); } },
+          { label: "Take 'Frankenstein' back to your room", next: "library", free: false, requiresFlag: "notBookYet", setFlag: "hasBook", clearFlag: "notBookYet", onAction: function() { writeJournal("I borrowed Frankenstein from the ruined library."); } },
           { label: "Go back to the yard", next: "yard", free: true, tag: null }
         ]
       },
@@ -581,6 +583,8 @@
           if (state.flags.hasBread && !state.flags.birdFed) t += " It keeps looking at the bread in your hand.";
           if (state.flags.birdFed && !state.flags.hasKey) t += " It chirps softly. It remembers you. There is something shiny on the branch next to it.";
           if (state.flags.hasKey) t += " It chirps softly. It remembers you.";
+          
+          if (state.day > 20) t += " You realize you've known this bird for weeks now.";
           return t;
         },
         choices: [
@@ -611,6 +615,8 @@
           let t = "A man is standing by the leaning tree. ";
           if (state.weather === "fog") t += "You didn't see him until you were right next to him. ";
           t += "He has a wooden cart, but there's no horse. The cart is filled with things that look like they belong to other people.";
+          
+          if (state.day > 20) t += " The man nods at you. He recognizes you now.";
           if (state.flags.sawNote) t += " You remember the note under the mattress. *Don't trust the man with the cart.*";
           return t;
         },
@@ -700,6 +706,9 @@
             t = "Ivy is at her table. She doesn't look up. \"Still here, then?\"";
             if (season === "Winter") t += " The room is very cold. She is wrapped in a heavy blanket.";
             if (season === "Summer") t += " Her window is open. You can hear the insects outside.";
+            
+            // NEW: Time-based dialogue for Ivy
+            if (state.day > 25) t = "Ivy is at her table. She looks up when you walk in. \"You've been here a long time now. Longer than most.\"";
           }
           return t;
         },
