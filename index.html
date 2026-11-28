@@ -51,17 +51,77 @@
   <div id="choices"></div>
 
   <script>
+    // ---------------------------------------------------------
+    // 1. THE STATE (What the game remembers)
+    // ---------------------------------------------------------
+    let state = {
+      day: 1,
+      actionsLeft: 3,
+      lastPlayedAt: Date.now(),
+      sceneId: "room",
+      flags: {} // This is the memory! e.g. { sawNote: true }
+    };
+
+    // ---------------------------------------------------------
+    // 2. SAVE & LOAD (Local Storage)
+    // ---------------------------------------------------------
+    function save() {
+      state.lastPlayedAt = Date.now();
+      localStorage.setItem("somewhere_save", JSON.stringify(state));
+    }
+
+    function load() {
+      const saved = localStorage.getItem("somewhere_save");
+      if (saved) {
+        state = JSON.parse(saved);
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 3. THE CLOCK (While you were away)
+    // ---------------------------------------------------------
+    function checkTime() {
+      const now = new Date();
+      const last = new Date(state.lastPlayedAt);
+      
+      // Calculate how many calendar days passed
+      const nowMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const lastMidnight = new Date(last.getFullYear(), last.getMonth(), last.getDate()).getTime();
+      const diffDays = Math.round((nowMidnight - lastMidnight) / (1000 * 60 * 60 * 24));
+      
+      if (diffDays > 0) {
+        state.day += diffDays;
+        state.actionsLeft = 3;
+        
+        // We insert a temporary "away" scene
+        scenes.away = {
+          text: "Days passed: " + diffDays + ". The world kept going while you were away. It is now Day " + state.day + ".",
+          choices: [{ label: "Go inside", next: "room", free: true }]
+        };
+        state.sceneId = "away";
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 4. THE SCENES
+    // ---------------------------------------------------------
     const scenes = {
       room: {
-        text: "One window. A bed with a frame but no mattress. " +
-              "A pin where a picture used to be, and a square of " +
-              "unfaded paint around it.",
+        // Notice getText: it checks your flags to remember what you did
+        getText: function() {
+          let t = "One window. A bed with a frame but no mattress. " +
+                  "A pin where a picture used to be, and a square of " +
+                  "unfaded paint around it.";
+          if (state.flags.sawNote) {
+            t += " You know about S. now. The note is still in your pocket.";
+          }
+          return t;
+        },
         choices: [
           { label: "Look at the square of clean paint", next: "paint", free: true },
-          { label: "Look under the mattress",           next: "mattress", free: true },
-          { label: "Open the window",                   next: "window", free: false },
-          { label: "Sweep the floor",                   next: "sweep", free: false },
-          { label: "Sleep on the frame",                next: "slept", free: false }
+          { label: "Look under the mattress", next: "mattress", free: true },
+          { label: "Open the window", next: "window", free: false },
+          { label: "Sweep the floor", next: "sweep", free: false }
         ]
       },
       paint: {
@@ -74,7 +134,14 @@
         text: "A note, in handwriting that isn't yours. " +
               "\"The room is yours now. Feed the bird. " +
               "Don't trust the man with the cart. — S.\"",
-        choices: [{ label: "Go back", next: "room", free: true }]
+        choices: [
+          { 
+            label: "Keep the note", 
+            next: "room", 
+            free: true, 
+            setFlag: "sawNote" // <--- This sets the memory!
+          }
+        ]
       },
       window: {
         text: "The window sticks, then gives. Rain, and past it, " +
@@ -86,72 +153,87 @@
               "a little more like yours.",
         choices: [{ label: "Go back", next: "room", free: true }]
       },
-      slept: {
-        text: "The frame creaks when you turn. You sleep anyway. " +
-              "You dream about a road that stops being a road.",
-        choices: [{ label: "Wake up", next: "new_day", free: true }]
-      },
-      end_of_day: {
-        text: "That's all you can do today.",
-        choices: [{ label: "Sleep", next: "new_day", free: true }]
-      },
       new_day: {
-        text: "While you were asleep: bread outside your door. " +
-              "Still warm. She didn't knock.",
+        text: "A new day. The light is different.",
         choices: [{ label: "Get up", next: "room", free: true }]
       }
     };
 
-    let actionsLeft = 3;
+    // ---------------------------------------------------------
+    // 5. THE ENGINE
+    // ---------------------------------------------------------
+    function show() {
+      const scene = scenes[state.sceneId];
 
-    function show(id) {
-      if (actionsLeft <= 0 && id !== "end_of_day" && id !== "new_day") {
-        id = "end_of_day";
-      }
-
+      // Update the top bar
       document.getElementById("actions").textContent = 
-        "Actions left: " + actionsLeft;
+        "Day " + state.day + " — Actions left: " + state.actionsLeft;
 
-      const scene = scenes[id];
-      document.getElementById("text").textContent = scene.text;
+      // Update the text (use getText if the scene remembers things)
+      document.getElementById("text").textContent = 
+        scene.getText ? scene.getText() : scene.text;
 
       const box = document.getElementById("choices");
       box.innerHTML = ""; 
 
-      if (id === "new_day") {
-        actionsLeft = 3;
-        document.getElementById("actions").textContent = "Actions left: 3";
+      // If we just woke up, reset actions
+      if (state.sceneId === "new_day") {
+        state.actionsLeft = 3;
+        document.getElementById("actions").textContent = "Day " + state.day + " — Actions left: 3";
       }
 
+      // THE BUG FIX: If you are out of actions, the ONLY choice is Sleep.
+      // This lets you read what just happened, but forces you to end the day.
+      if (state.actionsLeft <= 0 && state.sceneId !== "new_day" && state.sceneId !== "away") {
+        const sleepBtn = document.createElement("button");
+        sleepBtn.innerHTML = "Sleep <span class='tag'>rest</span>";
+        sleepBtn.onclick = function() {
+          state.sceneId = "new_day";
+          save();
+          show();
+        };
+        box.appendChild(sleepBtn);
+        return; // Stop here, don't show normal choices
+      }
+
+      // Show normal choices
       scene.choices.forEach(function (choice) {
         const button = document.createElement("button");
-
-        if (actionsLeft <= 0 && !choice.free) {
-          return; 
-        }
-
-        button.innerHTML = choice.label +
-          " <span class='tag'>" + (choice.free ? "look" : "do") + "</span>";
-
+        button.innerHTML = choice.label + " <span class='tag'>" + (choice.free ? "look" : "do") + "</span>";
+        
         button.onclick = function () { 
           if (!choice.free) {
-            actionsLeft--;
+            state.actionsLeft--;
           }
-          show(choice.next); 
+          if (choice.setFlag) {
+            state.flags[choice.setFlag] = true; // Save the memory
+          }
+          state.sceneId = choice.next; 
+          save(); // Save the game
+          show(); 
         };
-
         box.appendChild(button);
       });
 
-      if (id !== "end_of_day" && id !== "new_day") {
+      // Sleep early button
+      if (state.sceneId !== "new_day" && state.sceneId !== "away") {
         const sleepBtn = document.createElement("button");
         sleepBtn.innerHTML = "Sleep early <span class='tag'>rest</span>";
-        sleepBtn.onclick = function() { show("end_of_day"); };
+        sleepBtn.onclick = function() { 
+          state.sceneId = "new_day"; 
+          save();
+          show();
+        };
         box.appendChild(sleepBtn);
       }
     }
 
-    show("room");
+    // ---------------------------------------------------------
+    // 6. START THE GAME
+    // ---------------------------------------------------------
+    load();      // Load the save file
+    checkTime(); // Check the real-world clock
+    show();      // Render the game
   </script>
 </body>
 </html>
