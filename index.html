@@ -33,6 +33,11 @@ button.choice:hover{border-color:#8a8a8a}
   <a href="javascript:void(0)" onclick="exportSave()">Export</a>
   <a href="javascript:void(0)" onclick="importSave()">Import</a>
   <a href="javascript:void(0)" onclick="resetGame()">Erase Memory</a>
+  <div id="dev" style="display:none;margin-top:24px">
+    <a href="javascript:void(0)" onclick="devSkip()">Skip to tomorrow</a>
+    <a href="javascript:void(0)" onclick="devJump()">Jump to day…</a>
+    <a href="javascript:void(0)" onclick="devRefill()">Refill actions</a>
+  </div>
 </div>
 
 <script>
@@ -56,6 +61,7 @@ function beginGame() {
   document.getElementById("start-screen").style.display = "none";
   document.getElementById("game-ui").style.display = "block";
   document.getElementById("support").style.display = "block";
+  if (new URLSearchParams(location.search).get("dev") === "1") document.getElementById("dev").style.display = "block";
   load(); rollWeather(); rollDailyEvent(); checkTime(); show();
   setInterval(function () { if (checkTime()) show(); }, 60000);
 }
@@ -93,7 +99,7 @@ function startNewDay(n) {
 // Shared world: weather, season and daily events come from the calendar date, so every player gets the same day.
 function worldDay() {
   const d = new Date();
-  return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 0, 1)) / 86400000);
+  return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 0, 1)) / 86400000) + (state.devOffset || 0);
 }
 function dayRand(salt) {
   let h = Math.imul(worldDay() + 1 + salt * 7919, 2654435761);
@@ -123,6 +129,17 @@ function importSave() {
     localStorage.setItem("somewhere_save", JSON.stringify(Object.assign(freshState(), x)));
     location.reload();
   } catch (e) { alert("That code didn't work."); }
+}
+// Test mode: open the game with ?dev=1 on the end of the link
+function devSkip() { state.devOffset = (state.devOffset || 0) + 1; startNewDay(1); show(); }
+function devJump() {
+  const n = parseInt(prompt("Jump to which day?"), 10);
+  if (n > state.day) { state.devOffset = (state.devOffset || 0) + (n - state.day); startNewDay(n - state.day); show(); }
+}
+function devRefill() {
+  state.actionsLeft = 3; state.dayOver = false;
+  if (state.sceneId === "day_end") state.sceneId = "room";
+  save(); show();
 }
 function copyCard() {
   const mine = state.history.filter(function (e) { return e.indexOf("Day " + state.day + ":") === 0; }).pop();
