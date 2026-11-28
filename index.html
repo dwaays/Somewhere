@@ -54,17 +54,53 @@
       color: #6a6a6a;
       text-decoration: none;
       border-bottom: 1px dotted #6a6a6a;
+      margin: 0 10px;
+    }
+    /* NEW: Start Screen Styling */
+    #start-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 60vh;
+      text-align: center;
+    }
+    #start-screen h1 {
+      font-size: 32px;
+      font-weight: normal;
+      margin-bottom: 10px;
+      letter-spacing: 2px;
+    }
+    #start-screen p {
+      color: #6a6a6a;
+      font-style: italic;
+      margin-bottom: 40px;
+    }
+    #start-screen button {
+      text-align: center;
+      width: 200px;
     }
   </style>
 </head>
 <body>
 
-  <p id="actions"></p>
-  <p id="text"></p>
-  <div id="choices"></div>
+  <!-- The Start Screen -->
+  <div id="start-screen">
+    <h1>SOMEWHERE</h1>
+    <p>A quiet text game.<br>Three actions a day.<br>It remembers.</p>
+    <button onclick="beginGame()">Begin</button>
+  </div>
 
-  <div id="support">
+  <!-- The Game UI (Hidden until you click Begin) -->
+  <div id="game-ui" style="display: none;">
+    <p id="actions"></p>
+    <p id="text"></p>
+    <div id="choices"></div>
+  </div>
+
+  <div id="support" style="display: none;">
     <a href="https://myhappr.com/somewheregame" target="_blank">Become a Founder</a>
+    <a href="javascript:void(0)" onclick="resetGame()">Erase Memory</a>
   </div>
 
   <script>
@@ -95,6 +131,23 @@
         if (!state.flags) state.flags = {};
         if (!state.actionsLeft) state.actionsLeft = 3;
         if (!state.daysAway) state.daysAway = 0;
+      }
+    }
+
+    function beginGame() {
+      document.getElementById("start-screen").style.display = "none";
+      document.getElementById("game-ui").style.display = "block";
+      document.getElementById("support").style.display = "block";
+      
+      load();
+      checkTime();
+      show();
+    }
+
+    function resetGame() {
+      if (confirm("Erase your memory of this place?")) {
+        localStorage.removeItem("somewhere_save");
+        location.reload();
       }
     }
 
@@ -140,11 +193,9 @@
           { label: "Walk out past the wall", next: "leave", free: false }
         ]
       },
-      // NEW: THE DREAM ENGINE
       dream: {
         getText: function() {
           let t = "You close your eyes on the wooden frame. The room drops away. You are standing in the yard, but it is summer, and the tree is perfectly straight. ";
-          
           if (state.flags.stoleStone) {
             t += "\n\nYour pocket is heavy. You pull out the stone. It is ticking like a watch. You open your hand and it is a small grey bird. It flies away.";
           } else if (state.flags.openedDrawer) {
@@ -154,13 +205,10 @@
           } else {
             t += "\n\nThere is a door in the middle of the yard, standing by itself. You open it. There is only a brick wall behind it.";
           }
-          
           t += "\n\nThe dream starts to fray at the edges. It is time to wake up.";
           return t;
         },
-        choices: [
-          { label: "Wake up", next: "morning", free: true, tag: null }
-        ]
+        choices: [{ label: "Wake up", next: "morning", free: true, tag: null }]
       },
       bookshelf: {
         text: "A crooked wooden shelf is nailed to the wall. There is only one book on it. The cover is blank and made of thick, dark leather.",
@@ -197,34 +245,25 @@
         choices: [{ label: "Go back", next: "room", free: true, tag: null, setFlag: "openedDrawer" }]
       },
       paint: {
-        text: "The paint is brighter than the rest of the wall. " +
-              "Someone lived here long enough for the wall to fade " +
-              "around their picture.",
+        text: "The paint is brighter than the rest of the wall. Someone lived here long enough for the wall to fade around their picture.",
         choices: [{ label: "Go back", next: "room", free: true, tag: null }]
       },
       mattress: {
-        text: "A note, in handwriting that isn't yours. " +
-              "\"The room is yours now. Feed the bird. " +
-              "Don't trust the man with the cart. — S.\"",
+        text: "A note, in handwriting that isn't yours. \"The room is yours now. Feed the bird. Don't trust the man with the cart. — S.\"",
         choices: [
           { label: "Keep the note", next: "room", free: true, tag: null, setFlag: "sawNote" },
           { label: "Leave it", next: "room", free: true, tag: null }
         ]
       },
       window: {
-        text: "The window sticks, then gives. Rain, and past it, " +
-              "the wall that shouldn't be there. Ivy's light is on.",
+        text: "The window sticks, then gives. Rain, and past it, the wall that shouldn't be there. Ivy's light is on.",
         choices: [{ label: "Go back", next: "room", free: true, tag: null }]
       },
       yard: {
         getText: function() {
           let t = "The yard is mostly mud and a single tree that leans too far to the left. The wall with the door is behind you.";
-          if (state.flags.foundFeather) {
-            t += " The feather you found is still stuck in the bark of the tree.";
-          }
-          if (state.flags.birdFed) {
-             t += " The bird is still perched on the low branch.";
-          }
+          if (state.flags.foundFeather) t += " The feather you found is still stuck in the bark of the tree.";
+          if (state.flags.birdFed) t += " The bird is still perched on the low branch.";
           return t;
         },
         choices: [
@@ -240,9 +279,7 @@
       founder_wall: {
         getText: function() {
           let t = "A low stone wall runs along the edge of the yard. Names are carved into it. Some are deep. Some are barely there.\n\n";
-          founders.forEach(function(name) {
-            t += "— " + name + "\n";
-          });
+          founders.forEach(function(name) { t += "— " + name + "\n"; });
           t += "\nThe stone is cold, but the names feel warm.";
           return t;
         },
@@ -251,9 +288,7 @@
       yard_tree: {
         getText: function() {
           let t = "The tree has deep cuts in the bark. Someone tried to carve their name here a long time ago. It's half-finished.";
-          if (state.flags.openedDrawer) {
-            t += " You think about the photograph in your pocket.";
-          }
+          if (state.flags.openedDrawer) t += " You think about the photograph in your pocket.";
           return t;
         },
         choices: [
@@ -268,15 +303,9 @@
       yard_bird: {
         getText: function() {
           let t = "A small brown bird sits on a low branch of the leaning tree. It's watching you.";
-          if (state.flags.hasBread && !state.flags.birdFed) {
-            t += " It keeps looking at the bread in your hand.";
-          }
-          if (state.flags.birdFed && !state.flags.hasKey) {
-            t += " It chirps softly. It remembers you. There is something shiny on the branch next to it.";
-          }
-          if (state.flags.hasKey) {
-            t += " It chirps softly. It remembers you.";
-          }
+          if (state.flags.hasBread && !state.flags.birdFed) t += " It keeps looking at the bread in your hand.";
+          if (state.flags.birdFed && !state.flags.hasKey) t += " It chirps softly. It remembers you. There is something shiny on the branch next to it.";
+          if (state.flags.hasKey) t += " It chirps softly. It remembers you.";
           return t;
         },
         choices: [
@@ -297,9 +326,7 @@
       yard_cart: {
         getText: function() {
           let t = "A man is standing by the leaning tree. He has a wooden cart, but there's no horse. The cart is filled with things that look like they belong to other people.";
-          if (state.flags.sawNote) {
-            t += " You remember the note under the mattress. *Don't trust the man with the cart.*";
-          }
+          if (state.flags.sawNote) t += " You remember the note under the mattress. *Don't trust the man with the cart.*";
           return t;
         },
         choices: [
@@ -329,9 +356,7 @@
       well: {
         getText: function() {
           let t = "An old stone well sits at the edge of the yard. The rope is gone. You can't see the bottom.";
-          if (state.flags.droppedCoin) {
-            t += " You can't hear the coin hit the water. You never did.";
-          }
+          if (state.flags.droppedCoin) t += " You can't hear the coin hit the water. You never did.";
           return t;
         },
         choices: [
@@ -355,13 +380,8 @@
       },
       ivy: {
         getText: function() {
-          if (!state.flags.metIvy) {
-            return "Ivy opens the door. She is holding a lamp she doesn't need. " +
-                   "\"You're late,\" she says, like she's been expecting you for years.";
-          }
-          if (state.flags.stoleStone) {
-            return "Ivy is at her table. She doesn't look up. \"You took a day. I hope you needed it.\"";
-          }
+          if (!state.flags.metIvy) return "Ivy opens the door. She is holding a lamp she doesn't need. \"You're late,\" she says, like she's been expecting you for years.";
+          if (state.flags.stoleStone) return "Ivy is at her table. She doesn't look up. \"You took a day. I hope you needed it.\"";
           return "Ivy is at her table. She doesn't look up. \"Still here, then?\"";
         },
         choices: [
@@ -376,9 +396,7 @@
         choices: [{ label: "Go back", next: "ivy", free: true, tag: null }]
       },
       ivy_room: {
-        text: "\"That picture was of the last person who had your room. " +
-              "They left it behind. People leave things behind here. " +
-              "That's the whole point of the place.\"",
+        text: "\"That picture was of the last person who had your room. They left it behind. People leave things behind here. That's the whole point of the place.\"",
         choices: [{ label: "Go back", next: "ivy", free: true, tag: null }]
       },
       ivy_house: {
@@ -393,56 +411,66 @@
         choices: [{ label: "Go back", next: "ivy", free: true, tag: null, setFlag: "stoleStone" }]
       },
       leave: {
-        text: "You walk out past the wall that shouldn't have a wall. " +
-              "Ivy doesn't stop you. She just says, \"It'll be here.\" " +
-              "The road comes back. It doesn't feel like a road anymore.",
+        text: "You walk out past the wall that shouldn't have a wall. Ivy doesn't stop you. She just says, \"It'll be here.\" The road comes back. It doesn't feel like a road anymore.",
         choices: [
-          { label: "Keep walking", next: "walking", free: false },
+          { label: "Keep walking", next: "ending", free: false },
           { label: "Turn back", next: "room", free: true, tag: null }
         ]
       },
-      walking: {
-        text: "Three days out. You've eaten whatever you could find. " +
-              "You slept in a ditch. You think about the square of clean " +
-              "paint more than you should.",
-        choices: [{ label: "Turn back", next: "return", free: false }]
-      },
-      return: {
-        text: "The wall is there. The door is open. Ivy doesn't say " +
-              "\"I told you.\" She says, \"You left. That's fine. " +
-              "That's what makes it yours.\"",
-        choices: [{ label: "Hang something on the pin", next: "room", free: true, tag: null, setFlag: "hungItem" }]
-      },
       morning: {
         getText: function() {
-          if (state.flags.stoleStone) {
-            return "While you were asleep: the step outside your door is bare. No bread today. The dust has settled.";
+          // NEW: The 7-Day Ending Trigger
+          if (state.day >= 7) {
+            return "Seven days. The road outside the wall is clear. It is time to leave. You can stay, or you can go.";
           }
-          if (state.daysAway > 1) {
-            return "While you were away: bread outside your door. " +
-                   "It is cold now. You were gone " + state.daysAway + " days. " +
-                   "The dust has settled on everything you haven't touched.";
-          }
-          return "While you were asleep: bread outside your door. " +
-                 "Still warm. She didn't knock.";
+          if (state.flags.stoleStone) return "While you were asleep: the step outside your door is bare. No bread today. The dust has settled.";
+          if (state.daysAway > 1) return "While you were away: bread outside your door. It is cold now. You were gone " + state.daysAway + " days. The dust has settled on everything you haven't touched.";
+          return "While you were asleep: bread outside your door. Still warm. She didn't knock.";
         },
         choices: [
-          { label: "Eat it", next: "new_day", free: true, tag: null },
-          { label: "Save it", next: "new_day", free: true, tag: null, setFlag: "hasBread" },
-          { label: "Go and thank her", next: "ivy", free: true, tag: null }
+          { label: "Eat it", next: "new_day", free: true, tag: null, requiresDay: false },
+          { label: "Save it", next: "new_day", free: true, tag: null, setFlag: "hasBread", requiresDay: false },
+          { label: "Go and thank her", next: "ivy", free: true, tag: null, requiresDay: false },
+          // NEW: The End Trigger
+          { label: "Walk past the wall forever", next: "ending", free: true, tag: "leave", requiresDay: 7 }
         ]
       },
       new_day: {
         text: "The light is different. You are awake.",
         choices: [{ label: "Get up", next: "room", free: true, tag: null }]
+      },
+      // NEW: THE ENDING
+      ending: {
+        getText: function() {
+          let t = "The road comes back. It is a real road now. You walk until the wall is gone.\n\n";
+          t += "You look back once. You remember the room. ";
+          
+          if (state.flags.birdFed) t += "You remember the bird. It is still there, waiting. ";
+          if (state.flags.openedDrawer) t += "You remember the photograph, and the person in your coat. ";
+          if (state.flags.stoleStone) t += "You remember the day you took. It was a heavy thing. ";
+          if (!state.flags.birdFed && !state.flags.openedDrawer) t += "You remember that you never quite settled. ";
+          
+          t += "\n\nYou leave the coat in the cart. Someone else will need it.";
+          t += "\n\nSOMEWHERE is a place you were. It will remember you.\n\n";
+          
+          return t;
+        },
+        choices: [
+          { label: "Erase your memory and begin again", next: "room", free: true, tag: null, isReset: true }
+        ]
       }
     };
 
     function show() {
       const scene = scenes[state.sceneId];
 
-      document.getElementById("actions").textContent = 
-        "Day " + state.day + " — Actions left: " + state.actionsLeft;
+      // Check if we are at the end
+      if (state.sceneId === "ending") {
+        document.getElementById("actions").textContent = "The End.";
+      } else {
+        document.getElementById("actions").textContent = 
+          "Day " + state.day + " — Actions left: " + state.actionsLeft;
+      }
 
       document.getElementById("text").textContent = 
         scene.getText ? scene.getText() : scene.text;
@@ -456,7 +484,7 @@
         document.getElementById("actions").textContent = "Day " + state.day + " — Actions left: 3";
       }
 
-      if (state.actionsLeft <= 0 && state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "dream") {
+      if (state.actionsLeft <= 0 && state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "dream" && state.sceneId !== "ending") {
         const sleepBtn = document.createElement("button");
         sleepBtn.innerHTML = "Sleep <span class='tag'>rest</span>";
         sleepBtn.onclick = function() {
@@ -474,6 +502,10 @@
         if (choice.requiresFlag && !state.flags[choice.requiresFlag]) {
           return;
         }
+        // NEW: Check if a choice requires a specific day
+        if (choice.requiresDay && state.day < choice.requiresDay) {
+          return;
+        }
 
         const button = document.createElement("button");
         
@@ -487,6 +519,11 @@
         button.innerHTML = choice.label + tagHtml;
         
         button.onclick = function () { 
+          if (choice.isReset) {
+            resetGame();
+            return;
+          }
+          
           if (!choice.free) {
             state.actionsLeft--;
           }
@@ -503,7 +540,7 @@
         box.appendChild(button);
       });
 
-      if (state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "walking" && state.sceneId !== "dream") {
+      if (state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "walking" && state.sceneId !== "dream" && state.sceneId !== "ending") {
         const sleepBtn = document.createElement("button");
         sleepBtn.innerHTML = "Sleep early <span class='tag'>rest</span>";
         sleepBtn.onclick = function() { 
@@ -516,10 +553,6 @@
         box.appendChild(sleepBtn);
       }
     }
-
-    load();
-    checkTime();
-    show();
   </script>
 </body>
 </html>
