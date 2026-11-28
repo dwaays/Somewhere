@@ -1,1040 +1,575 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Somewhere</title>
-  <style>
-    body {
-      background: #1a1a1a;
-      color: #e8e4dc;
-      font-family: Georgia, serif;
-      max-width: 600px;
-      margin: 0 auto;
-      padding: 40px 24px;
-      line-height: 1.8;
-      font-size: 18px;
-    }
-    #actions {
-      color: #6a6a6a;
-      font-size: 14px;
-      font-style: italic;
-      margin-bottom: 20px;
-    }
-    #text { 
-      margin-bottom: 40px; 
-      white-space: pre-wrap; 
-    }
-    button.choice {
-      display: block;
-      width: 100%;
-      text-align: left;
-      background: none;
-      border: 1px solid #3a3a3a;
-      color: #e8e4dc;
-      font-family: inherit;
-      font-size: 16px;
-      padding: 14px 16px;
-      margin-bottom: 10px;
-      border-radius: 4px;
-      cursor: pointer;
-    }
-    button.choice:hover { border-color: #8a8a8a; }
-    .tag {
-      color: #6a6a6a;
-      font-size: 13px;
-      font-style: italic;
-    }
-    #support {
-      margin-top: 60px;
-      text-align: center;
-      font-size: 13px;
-    }
-    #support a {
-      color: #6a6a6a;
-      text-decoration: none;
-      border-bottom: 1px dotted #6a6a6a;
-      margin: 0 10px;
-    }
-    #start-screen {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      height: 60vh;
-      text-align: center;
-    }
-    #start-screen h1 {
-      font-size: 32px;
-      font-weight: normal;
-      margin-bottom: 10px;
-      letter-spacing: 2px;
-    }
-    #start-screen p {
-      color: #6a6a6a;
-      font-style: italic;
-      margin-bottom: 40px;
-    }
-    #start-screen button {
-      text-align: center;
-      width: 200px;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Somewhere</title>
+<style>
+body{background:#1a1a1a;color:#e8e4dc;font-family:Georgia,serif;max-width:600px;margin:0 auto;padding:40px 24px;line-height:1.8;font-size:18px}
+#actions{color:#6a6a6a;font-size:14px;font-style:italic;margin-bottom:20px}
+#text{margin-bottom:40px;white-space:pre-wrap}
+button.choice{display:block;width:100%;text-align:left;background:none;border:1px solid #3a3a3a;color:#e8e4dc;font-family:inherit;font-size:16px;padding:14px 16px;margin-bottom:10px;border-radius:4px;cursor:pointer}
+button.choice:hover{border-color:#8a8a8a}
+.tag{color:#6a6a6a;font-size:13px;font-style:italic}
+#support{margin-top:60px;text-align:center;font-size:13px}
+#support a{color:#6a6a6a;text-decoration:none;border-bottom:1px dotted #6a6a6a;margin:0 10px}
+#start-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;height:60vh;text-align:center}
+#start-screen h1{font-size:32px;font-weight:normal;margin-bottom:10px;letter-spacing:2px}
+#start-screen p{color:#6a6a6a;font-style:italic;margin-bottom:40px}
+#start-screen button{text-align:center;width:200px}
+</style>
 </head>
 <body>
+<div id="start-screen">
+  <h1>SOMEWHERE</h1>
+  <p>A quiet text game.<br>Three actions a day.<br>It remembers.</p>
+  <button class="choice" onclick="beginGame()">Begin</button>
+</div>
+<div id="game-ui" style="display:none">
+  <p id="actions"></p><p id="text"></p><div id="choices"></div>
+</div>
+<div id="support" style="display:none">
+  <a href="https://myhappr.com/somewheregame" target="_blank">Become a Founder</a>
+  <a href="javascript:void(0)" onclick="resetGame()">Erase Memory</a>
+</div>
 
-  <div id="start-screen">
-    <h1>SOMEWHERE</h1>
-    <p>A quiet text game.<br>Three actions a day.<br>It remembers.</p>
-    <button onclick="beginGame()">Begin</button>
-  </div>
+<script>
+const founders = ["Daniel Botchway", "S.", "The one who fed the bird"];
+const START_FLAGS = { notSickYet: true, notMusicBoxYet: true, notHasSeedsYet: true, notBookYet: true };
+function freshState() {
+  return { day: 1, actionsLeft: 3, lastPlayedAt: Date.now(), sceneId: "room", flags: Object.assign({}, START_FLAGS),
+    daysAway: 0, weather: "clear", dailyEvent: "none", sickDays: 0, dayOver: false, history: [] };
+}
+let state = freshState();
 
-  <div id="game-ui" style="display: none;">
-    <p id="actions"></p>
-    <p id="text"></p>
-    <div id="choices"></div>
-  </div>
+function save() { state.lastPlayedAt = Date.now(); localStorage.setItem("somewhere_save", JSON.stringify(state)); }
+function load() {
+  const saved = localStorage.getItem("somewhere_save");
+  if (saved) {
+    state = Object.assign(freshState(), JSON.parse(saved));
+    for (const k in START_FLAGS) if (state.flags[k] === undefined) state.flags[k] = true;
+  }
+}
+function beginGame() {
+  document.getElementById("start-screen").style.display = "none";
+  document.getElementById("game-ui").style.display = "block";
+  document.getElementById("support").style.display = "block";
+  load(); checkTime(); show();
+  setInterval(function () { if (checkTime()) show(); }, 60000);
+}
+function resetGame() {
+  if (confirm("Erase your memory of this place? You will start again at Day 1.")) {
+    localStorage.removeItem("somewhere_save");
+    state = freshState(); save(); location.reload();
+  }
+}
+function checkTime() {
+  const now = new Date(), last = new Date(state.lastPlayedAt);
+  const a = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const b = new Date(last.getFullYear(), last.getMonth(), last.getDate()).getTime();
+  const diff = Math.round((a - b) / 86400000);
+  if (diff <= 0) return false;
+  startNewDay(diff);
+  return true;
+}
+function startNewDay(n) {
+  state.day += n; state.daysAway = n; state.dayOver = false;
+  rollWeather(); rollDailyEvent();
+  state.actionsLeft = 3;
+  if (state.flags.isSick) {
+    state.sickDays++; state.actionsLeft = 2;
+    if (state.sickDays >= 5) {
+      state.flags.isSick = false; state.sickDays = 0; state.day += 5;
+      state.actionsLeft = 3; state.flags.lostTime = true;
+      writeJournal("I was sick for five days. I lost time.");
+    }
+  }
+  if (state.dailyEvent === "storm") state.actionsLeft = Math.min(state.actionsLeft, 2);
+  state.sceneId = "morning";
+  save();
+}
+function getSeason() {
+  const d = ((state.day - 1) % 28) + 1;
+  return d <= 7 ? "Spring" : d <= 14 ? "Summer" : d <= 21 ? "Autumn" : "Winter";
+}
+function rollWeather() {
+  const s = getSeason(), r = Math.random();
+  if (s === "Winter") state.weather = r < 0.6 ? "rain" : "fog";
+  else if (s === "Summer") state.weather = r < 0.7 ? "clear" : "fog";
+  else if (s === "Autumn") state.weather = r < 0.4 ? "rain" : r < 0.6 ? "fog" : "clear";
+  else state.weather = r < 0.3 ? "rain" : r < 0.5 ? "fog" : "clear";
+}
+function rollDailyEvent() {
+  const ev = ["raven", "storm", "gift", "silent_bird", "none"];
+  state.dailyEvent = ev[Math.floor(Math.random() * 5)];
+}
+function writeJournal(t) {
+  const e = "Day " + state.day + ": " + t;
+  if (!state.history.includes(e)) state.history.push(e);
+}
+function endDay() {
+  const f = state.flags;
+  if (f.gardenPlanted && !f.gardenDead) {
+    if (f.gardenWatered) { f.gardenGrowth = (f.gardenGrowth || 0) + 1; f.gardenWatered = false; f.gardenThirst = 0; }
+    else { f.gardenThirst = (f.gardenThirst || 0) + 1; if (f.gardenThirst >= 2) f.gardenDead = true; }
+  }
+  state.dayOver = true;
+}
+function sleep() {
+  endDay();
+  state.sceneId = Math.random() < 0.2 ? "night_wake" : "day_end";
+  save(); show();
+}
 
-  <div id="support" style="display: none;">
-    <a href="https://myhappr.com/somewheregame" target="_blank">Become a Founder</a>
-    <a href="javascript:void(0)" onclick="resetGame()">Erase Memory</a>
-  </div>
+// helper: C(label, next, free, tag, extras)
+const C = (label, next, free, tag, x) => Object.assign({ label: label, next: next, free: free, tag: tag }, x || {});
+const back = (n) => C("Go back", n, true, null);
+const J = (t) => ({ onAction: function () { writeJournal(t); } });
 
-  <script>
-    const founders = [
-      "Daniel Botchway",
-      "S.",
-      "The one who fed the bird"
-    ];
+const scenes = {
+  room: {
+    getText: function () {
+      const f = state.flags;
+      let t = "One window. A bed with a frame but no mattress. A pin where a picture used to be, and a square of unfaded paint around it.";
+      if (state.day > 15) t = "The room feels less like a stranger's now. The pin is still there. The paint still faded around it.";
+      if (f.sawNote) t += " You know about S. now. The note is still in your pocket.";
+      if (f.hasKey && !f.openedDrawer) t += " There is a small locked drawer under the window.";
+      t += f.hasStoneHidden ? " A loose floorboard sits slightly ajar." : " One of the floorboards looks loose.";
+      if (f.hasBook) t += "\n\nYou have a book from the library.";
+      if (f.hasMusicBox) t += "\n\nA small wooden music box sits on the windowsill.";
+      if (f.isSick) t += "\n\nYour chest hurts. Every breath is a shallow rasp. You need to rest or find a cure.";
+      return t;
+    },
+    choices: [
+      C("Look closely at the pin", "room_pin", true, "look"),
+      C("Look at the clean paint", "paint", true, "look"),
+      C("Look under the mattress", "mattress", true, "look"),
+      C("Look at the bookshelf", "bookshelf", true, "look"),
+      C("Lift the loose floorboard", "floorboard", true, "look"),
+      C("Read the book you borrowed", "borrowed_book", true, "read", { requiresFlag: "hasBook" }),
+      C("Wind the music box", "music_box", true, "listen", { requiresFlag: "hasMusicBox" }),
+      C("Sleep on the bed frame", "dream", false, "sleep"),
+      C("Open the drawer", "drawer_open", false, undefined, { requiresFlag: "hasKey" }),
+      C("Open the window", "window", false),
+      C("Sit on the porch", "porch", true, "look"),
+      C("Go see Ivy", "ivy", false),
+      C("Go out to the yard", "yard", false)
+    ]
+  },
+  music_box: { text: "You open the lid and turn the little brass key. A soft, haunting melody begins to play. It sounds like a lullaby, but the notes are slightly off. It makes you feel sleepy and sad at the same time.", choices: [C("Close the box", "room", true, null)] },
+  borrowed_book: { text: "You sit on the floor by the window and open the book. It smells like dust and old paper. The words pull you in completely.", choices: [C("Close the book", "room", true, null)] },
+  night_wake: {
+    text: "You wake up. It is completely dark. The air in the room is freezing. Through the window, the sky is a deep, unnatural purple. It is 3:00 AM. The rules of the world feel different right now.",
+    choices: [C("Look out the window", "night_window", true, null), C("Walk into the yard in the dark", "night_yard", true, null), C("Go back to sleep", "day_end", true, null)]
+  },
+  night_window: { text: "You look through the glass. The leaning tree is glowing faintly, like it is covered in moonlight. The stone wall is pitch black. You can't see Ivy's light.", choices: [C("Step back", "night_wake", true, null)] },
+  night_yard: {
+    text: "You step outside. The mud is freezing cold on your feet. The tree is glowing. And standing by the stone wall... is a figure. It is wearing a long coat. It is facing away from you.",
+    choices: [C("Walk toward the figure", "night_figure", true, null), C("Look at the glowing tree", "night_tree", true, null), C("Go back inside", "night_wake", true, null)]
+  },
+  night_figure: { text: "You walk closer. The figure doesn't turn around. You realize the coat it is wearing is exactly the one from the Cart Man's wagon. The one that is older than yours. You reach out to touch its shoulder, and it dissolves into a flock of moths.", choices: [C("Step back", "night_yard", true, null, J("I saw a figure in the yard at 3 AM. It dissolved into moths."))] },
+  night_tree: { text: "You touch the bark of the tree. It is warm. The cuts in the bark are glowing gold. You can read the name that was half-finished. It is your name.", choices: [C("Step back", "night_yard", true, null, J("At 3 AM, I saw my own name carved into the tree."))] },
+  floorboard: {
+    getText: function () {
+      let t = "You lift the heavy wooden board. The space beneath is dark and smells of dry earth.";
+      if (state.flags.hasStoneHidden) t += " Ivy's smooth grey stone is resting in the dirt.";
+      else t += " There is nothing hidden here right now.";
+      return t;
+    },
+    choices: [
+      C("Hide the grey stone here", "room", true, null, { requiresFlag: "stoleStone", setFlag: "hasStoneHidden", clearFlag: "stoleStone", onAction: function () { writeJournal("I hid Ivy's stone under the floorboard."); } }),
+      C("Take the stone back", "room", true, null, { requiresFlag: "hasStoneHidden", setFlag: "stoleStone", clearFlag: "hasStoneHidden", onAction: function () { writeJournal("I took the stone back from the floorboard."); } }),
+      C("Drop the board", "room", true, null)
+    ]
+  },
+  porch: {
+    getText: function () {
+      let t = "You sit on the wooden step outside the door. ";
+      if (state.weather === "rain") t += "It is raining. The water runs off the roof and makes a soft sound in the mud. The tree leans in the wind.";
+      else if (state.weather === "fog") t += "The fog is thick. You can't see the tree, or the well, or the wall. The world has been erased. You are just sitting in a white room.";
+      else t += "The sun is out. The mud is finally starting to dry. The tree casts a long, crooked shadow.";
+      if (state.day > 30) t += " You've been sitting on this step for a long time.";
+      return t;
+    },
+    choices: [C("Just sit for a while", "porch_sit", true, "rest"), C("Go back inside", "room", true, null)]
+  },
+  porch_sit: {
+    getText: function () {
+      let t = "You sit. You don't think about anything in particular. The world feels very quiet. ";
+      if (state.weather === "rain") t += "The rain keeps falling. It doesn't stop.";
+      if (state.weather === "fog") t += "The fog doesn't move. It just waits.";
+      if (state.weather === "clear") t += "The sun is warm on your face.";
+      return t;
+    },
+    choices: [C("Go back inside", "room", true, null)]
+  },
+  dream: {
+    getText: function () {
+      const f = state.flags;
+      let t = "You close your eyes on the wooden frame. The room drops away. You are standing in the yard, but it is summer, and the tree is perfectly straight. ";
+      if (f.stoleStone) t += "\n\nYour pocket is heavy. You pull out the stone. It is ticking like a watch. You open your hand and it is a small grey bird. It flies away.";
+      else if (f.openedDrawer) t += "\n\nSomeone is standing beside the tree. They are wearing your coat. You try to walk toward them, but the mud pulls at your feet. They turn. They have no face.";
+      else if (f.birdFed) t += "\n\nThe bird lands on your shoulder. It whispers a word into your ear. You immediately forget what it said, but you know it was your name.";
+      else t += "\n\nThere is a door in the middle of the yard, standing by itself. You open it. There is only a brick wall behind it.";
+      return t + "\n\nThe dream starts to fray at the edges. It is time to wake up.";
+    },
+    choices: [C("Wake up", "day_end", true, null, { onAction: endDay })]
+  },
+  bookshelf: {
+    text: "A crooked wooden shelf is nailed to the wall. There is a book from a previous resident, and a blank journal with your name on it.",
+    choices: [C("Read the old book", "book_read_1", true, "read"), C("Read your own journal", "journal", true, "read"), back("room")]
+  },
+  journal: {
+    getText: function () {
+      if (!state.history.length) return "You open the blank journal. The pages are empty. Your story here hasn't started yet.";
+      return "You open your journal. The pages are filled with your own handwriting.\n\n" + state.history.join("\n");
+    },
+    choices: [C("Close the journal", "bookshelf", true, null)]
+  },
+  book_read_1: { text: "Page 1. The handwriting is neat.\n\n\"I arrived today. The woman with the lamp says the room is mine. I don't believe her. But I am tired. I will sleep.\"", choices: [C("Turn the page", "book_read_2", true, "read")] },
+  book_read_2: { text: "Page 2.\n\n\"I found a feather in the yard. I gave it to the man with the cart. He gave me a coin. I threw it in the well. I never heard it hit the water.\"", choices: [C("Turn the page", "book_read_3", true, "read")] },
+  book_read_3: { text: "Page 3.\n\n\"The bird sits on the branch. It knows my name, but it won't say it. I have been here for three weeks. Or three years. I am starting to forget which.\"", choices: [C("Close the book", "bookshelf", true, null), C("Read page 4", "book_read_4", true, "read")] },
+  book_read_4: { text: "Page 4. The handwriting is getting messy.\n\n\"I am leaving. I am going past the wall. I left my coat in the cart. If you are reading this, the room is yours now. Don't look at the photograph.\"", choices: [C("Close the book", "bookshelf", true, null)] },
+  room_pin: { text: "It's just a pin. You touch it. It's cold. You wonder what picture hung there, and why someone took the picture but left the pin behind.", choices: [back("room")] },
+  drawer_open: { text: "The key turns with a stiff click. Inside the drawer is a single photograph. It's a picture of the leaning tree in the yard, but it's summer, and the tree is straight.", choices: [C("Go back", "room", true, null, { setFlag: "openedDrawer", onAction: function () { writeJournal("I unlocked the drawer and found a photograph of the tree when it was straight."); } })] },
+  paint: { text: "The paint is brighter than the rest of the wall. Someone lived here long enough for the wall to fade around their picture.", choices: [back("room")] },
+  mattress: {
+    text: "A note, in handwriting that isn't yours. \"The room is yours now. Feed the bird. Don't trust the man with the cart. — S.\"",
+    choices: [C("Keep the note", "room", true, null, { setFlag: "sawNote", onAction: function () { writeJournal("I found a note from S. warning me about the man with the cart."); } }), C("Leave it", "room", true, null)]
+  },
+  window: {
+    getText: function () {
+      let t = "The window sticks, then gives. ";
+      if (state.weather === "rain") t += "Rain hammers against the glass. Past it, the wall that shouldn't be there is dark and wet. Ivy's light is on.";
+      else if (state.weather === "fog") t += "You can't see anything but white. The wall is gone. Ivy's light is a pale yellow smudge in the fog.";
+      else t += "Sunlight hits the mud. The wall that shouldn't be there casts a strange shadow. Ivy's light is off.";
+      if (state.dailyEvent === "raven") t += "\n\nA large black raven sits on the windowsill. It is looking right at you.";
+      return t;
+    },
+    choices: [back("room")]
+  },
+  yard: {
+    getText: function () {
+      const s = getSeason(), f = state.flags;
+      let t = "The yard is mostly mud. ";
+      if (s === "Winter") t = "The yard is frozen solid. The mud is hard as stone. Frost clings to the tree. ";
+      else if (s === "Autumn") t = "The yard is covered in dead brown leaves. The wind is cold. ";
+      else if (s === "Summer") t = "The yard is dry and cracked from the heat. The tree looks tired. ";
+      if (state.weather === "rain" || state.dailyEvent === "storm") {
+        t += "The rain is freezing. ";
+        if (!f.isSick) t += "You start to shiver. If you stay out here too long, you might get sick.";
+      }
+      if (state.weather === "fog") t += "The fog is so thick you can barely see the tree. ";
+      t += " The wall with the door is behind you.";
+      if (f.foundFeather) t += " The feather you found is still stuck in the bark of the tree.";
+      if (f.birdFed && state.dailyEvent !== "silent_bird") t += " The bird is still perched on the low branch.";
+      if (f.birdFed && f.stoleStone && !f.hasStoneHidden) t += "\n\nA grey hare sits at the edge of the yard. It is perfectly still. It is watching you.";
+      if (state.dailyEvent === "gift") t += "\n\nSomeone has left a small, tied bundle of dried flowers on the porch step.";
+      return t;
+    },
+    choices: [
+      C("Look at the tree", "yard_tree", true, "look"),
+      C("Look at the bird", "yard_bird", true, "look"),
+      C("Look at the stone wall", "founder_wall", true, "look"),
+      C("Look at the patch of dirt", "garden", true, "look"),
+      C("Follow the grey hare", "hare_secret", false, undefined, { requiresAllFlags: ["birdFed", "stoleStone"] }),
+      C("Go to the ruined library", "library", false),
+      C("Pick up the feather", "yard", false, undefined, { setFlag: "foundFeather", onAction: function () { writeJournal("I found a feather stuck in the bark of the leaning tree."); } }),
+      C("Approach the man with the cart", "yard_cart", false),
+      C("Go to the old stone well", "well", false),
+      C("Stand in the rain", "catch_cold", false, undefined, { requiresFlag: "notSickYet", requiresWeather: "rain" }),
+      C("Go back inside", "room", true, null)
+    ]
+  },
+  garden: {
+    getText: function () {
+      const f = state.flags;
+      if (f.gardenDead) return "The plant is withered and brown. It went too long without water. It's dead now.";
+      if (!f.gardenPlanted) return "There is a patch of soft, dark dirt near the wall. It looks like good soil for planting.";
+      const g = f.gardenGrowth || 0;
+      let t = "You look at the patch of dirt. ";
+      if (g === 0) t += "A tiny green sprout has broken through the soil.";
+      else if (g === 1) t += "The sprout is taller now. It has two small leaves.";
+      else if (g === 2) t += "The plant has grown a bud. It looks like it will bloom soon.";
+      else t += "A beautiful, pale blue flower is blooming. It sways gently in the wind.";
+      t += f.gardenWatered ? " The dirt is damp." : " The dirt is dry. It needs water.";
+      if (!f.gardenWatered && f.gardenThirst >= 1) t += " The leaves are starting to droop.";
+      return t;
+    },
+    choices: [
+      C("Plant the seeds", "garden", false, "do", { requiresFlag: "hasSeeds", setFlag: "gardenPlanted", clearFlag: "hasSeeds", onAction: function () { writeJournal("I planted the seeds Ivy gave me."); } }),
+      C("Water the plant", "garden", false, "do", { requiresFlag: "gardenPlanted", setFlag: "gardenWatered", onAction: function () { writeJournal("I watered the plant."); } }),
+      C("Pull the dead plant out", "garden", false, "do", { requiresFlag: "gardenDead", onAction: function () { const f = state.flags; f.gardenDead = false; f.gardenPlanted = false; f.gardenGrowth = 0; f.gardenThirst = 0; } }),
+      back("yard")
+    ]
+  },
+  catch_cold: { text: "You stand in the freezing rain until your clothes are soaked through. It feels good for a moment. Then the shivering starts. You have caught a cold.", choices: [C("Go inside", "room", true, null, { setFlag: "isSick", clearFlag: "notSickYet", onAction: function () { writeJournal("I stood in the freezing rain and caught a cold."); } })] },
+  library: {
+    text: "The ruined library is half-collapsed. The roof is gone, and the rain has rotted most of the shelves. But a few books are still dry, sitting on a stone table.",
+    choices: [
+      C("Read 'Frankenstein'", "lib_frank", true, "read"),
+      C("Read 'The Yellow Wallpaper'", "lib_yellow", true, "read"),
+      C("Read the old poetry book", "lib_poem", true, "read"),
+      C("Take 'Frankenstein' back to your room", "library", false, undefined, { requiresFlag: "notBookYet", setFlag: "hasBook", clearFlag: "notBookYet", onAction: function () { writeJournal("I borrowed Frankenstein from the ruined library."); } }),
+      C("Go back to the yard", "yard", true, null)
+    ]
+  },
+  lib_frank: { text: "A story about a man who creates life, and then abandons it.\n\n\"I saw the dull yellow eye of the creature open; it breathed hard, and a convulsive motion agitated its limbs.\"", choices: [C("Close the book", "library", true, null)] },
+  lib_yellow: { text: "The diary of a woman confined to a room. She is not allowed to write, but she writes anyway.\n\n\"There is a strange mark on the wallpaper. It is a woman stooping down and creeping about behind that pattern.\"", choices: [C("Close the book", "library", true, null)] },
+  lib_poem: { text: "The pages are fragile.\n\n\"Once upon a midnight dreary, while I pondered, weak and weary...\"\n\nYou stop reading. The rapping in the poem sounds exactly like the sound the bird makes when it pecks at the tree.", choices: [C("Close the book", "library", true, null)] },
+  hare_secret: { text: "You follow the hare. It moves slowly, like it wants you to keep up. It leads you behind the leaning tree, to a patch of grass you've never noticed before. There is a small iron door in the ground. It is already open.", choices: [C("Go down into the dark", "hare_room", false), C("Step back", "yard", true, null)] },
+  hare_room: {
+    text: "It is a small cellar. It smells like earth. There is a table with a single candle burning. On the table is a letter addressed to you, and a brass compass that points to nothing.",
+    choices: [C("Take the compass", "yard", true, null, { setFlag: "hasCompass", onAction: function () { writeJournal("I followed the grey hare to a cellar and took a compass that points to nothing."); } }), C("Read the letter", "hare_letter", true, "read")]
+  },
+  hare_letter: { text: "\"If you found this, you are paying attention. The compass doesn't point north. It points to the thing you are looking for. Or the thing looking for you. Be careful. — The Hare.\"", choices: [C("Leave the cellar", "yard", true, null)] },
+  founder_wall: {
+    getText: function () {
+      let t = "A low stone wall runs along the edge of the yard. ";
+      if (state.weather === "rain") t += "Water runs down the names, making them look like they are crying. ";
+      if (state.weather === "fog") t += "The fog makes it hard to read the names. ";
+      t += "Names are carved into it. Some are deep. Some are barely there.\n\n";
+      founders.forEach(function (n) { t += "— " + n + "\n"; });
+      return t + "\nThe stone is cold, but the names feel warm.";
+    },
+    choices: [back("yard")]
+  },
+  yard_tree: {
+    getText: function () {
+      const s = getSeason(), f = state.flags;
+      let t = "The tree has deep cuts in the bark. Someone tried to carve their name here a long time ago. It's half-finished.";
+      if (s === "Winter") t += " It is completely bare. The branches look like broken fingers.";
+      else if (s === "Autumn") t += " Most of the leaves have fallen.";
+      else if (s === "Summer") t += " The leaves are dark green and thick.";
+      else t += " Small green buds are starting to appear.";
+      if (f.openedDrawer) t += " You think about the photograph in your pocket.";
+      if (f.carvedName) t += " Beneath the half-finished name, you have carved your own.";
+      return t;
+    },
+    choices: [
+      C("Hold the photograph against the tree", "yard_tree_photo", true, "look", { requiresFlag: "openedDrawer" }),
+      C("Carve your name into the bark", "yard_tree_carve", false, "do", { requiresDay: 50 }),
+      back("yard")
+    ]
+  },
+  yard_tree_carve: { text: "You take a sharp stone and carve your name into the bark, right below the half-finished one. It takes a long time. When you are done, your hand is bleeding, but your name is there. It will be here long after you leave.", choices: [C("Step back", "yard", true, null, { setFlag: "carvedName", onAction: function () { writeJournal("On Day 50, I carved my name into the leaning tree."); } })] },
+  yard_tree_photo: { text: "You hold the photograph up to the bark. The tree in the picture is straight. There is a person standing beside it, wearing a coat exactly like yours. When you lower the photo, the yard is empty.", choices: [C("Go back", "yard", true, null, { setFlag: "checkedPhoto", onAction: function () { writeJournal("I held the photograph up to the tree and saw a figure wearing my coat."); } })] },
+  yard_bird: {
+    getText: function () {
+      const f = state.flags;
+      if (state.dailyEvent === "silent_bird") return "The branch is empty. The bird is gone today.";
+      let t = "A small brown bird sits on a low branch of the leaning tree. ";
+      if (state.weather === "rain") t += "It looks wet and miserable. ";
+      t += "It's watching you.";
+      if (f.hasBread && !f.birdFed) t += " It keeps looking at the bread in your hand.";
+      if (f.birdFed && !f.hasKey) t += " It chirps softly. It remembers you. There is something shiny on the branch next to it.";
+      if (f.hasKey) t += " It chirps softly. It remembers you.";
+      if (state.day > 20) t += " You realize you've known this bird for weeks now.";
+      return t;
+    },
+    choices: [
+      C("Feed it the bread", "bird_fed", false, undefined, { requiresFlag: "hasBread" }),
+      C("Take the shiny thing", "take_key", false, undefined, { requiresFlag: "birdFed" }),
+      C("Just watch it", "yard", true, "look"),
+      back("yard")
+    ]
+  },
+  bird_fed: { text: "You crumble the bread on the branch. The bird hops down and eats. It doesn't fly away when you move. It just stays.", choices: [C("Go back", "yard", true, null, { setFlag: "birdFed", clearFlag: "hasBread", onAction: function () { writeJournal("I fed the little brown bird."); } })] },
+  take_key: { text: "You reach out slowly. The bird doesn't move. You pick up a small, heavy iron key. It's cold.", choices: [C("Go back", "yard", true, null, { setFlag: "hasKey", onAction: function () { writeJournal("The bird left a small iron key on the branch. I took it."); } })] },
+  yard_cart: {
+    getText: function () {
+      let t = "A man is standing by the leaning tree. ";
+      if (state.weather === "fog") t += "You didn't see him until you were right next to him. ";
+      t += "He has a wooden cart, but there's no horse. The cart is filled with things that look like they belong to other people.";
+      if (state.day > 20) t += " The man nods at you. He recognizes you now.";
+      if (state.flags.sawNote) t += " You remember the note under the mattress. *Don't trust the man with the cart.*";
+      return t;
+    },
+    choices: [
+      C("Trade the feather for a coin", "cart_trade", true, "talk", { requiresFlag: "foundFeather" }),
+      C("Ask him what he's selling", "cart_talk", true, "talk"),
+      C("Ask about the coat in the cart", "cart_coat", true, "talk"),
+      C("Show him the photograph", "cart_photo", true, "talk", { requiresFlag: "openedDrawer" }),
+      C("Climb into the back of the cart", "cart_inside", false, "do"),
+      C("Look closely at the cart", "cart_look", true, "look"),
+      C("Walk away", "yard", true, null)
+    ]
+  },
+  cart_photo: { text: "You show him the photograph. He looks at it for a long time. \"That's S.,\" the man says. \"The one who left you the note. He wore that coat. He stood by that tree.\" He hands the photo back. \"He's not coming back.\"", choices: [C("Go back", "yard_cart", true, null, J("The Cart Man told me the figure in the photo is S."))] },
+  cart_coat: { text: "\"It's yours,\" the man says. \"Or it will be. Everything in the cart is waiting for someone to leave it behind. That's what I do. I wait for the things people forget.\"", choices: [back("yard_cart")] },
+  cart_trade: { text: "You hand him the feather. He looks at it for a long time. He puts it in a small wooden box and closes the lid. \"For the well,\" he says, handing you a tarnished coin. \"It's what she would have wanted.\"", choices: [C("Go back", "yard_cart", true, null, { setFlag: "hasCoin", clearFlag: "foundFeather", onAction: function () { writeJournal("I traded the feather to the man with the cart for a tarnished coin."); } })] },
+  cart_talk: { text: "\"I don't sell things,\" the man says. His voice sounds like dry leaves. \"I keep things safe. For people who leave. If you ever leave, I can keep your things safe.\"", choices: [back("yard_cart")] },
+  cart_look: { text: "Inside the cart is a hairbrush, a broken pocket watch, and a coat that looks exactly like yours, but older.", choices: [back("yard_cart")] },
+  cart_inside: { text: "You pull yourself up into the back of the cart. It is much deeper than it looks from the outside. The things people left behind are piled high. It smells like rain and old wood.", choices: [C("Search the pile", "cart_search", false), C("Climb back out", "yard_cart", true, null)] },
+  cart_search: {
+    getText: function () {
+      return state.flags.hasMusicBox ? "You search the pile again, but there is nothing else here. Just old things waiting for their owners."
+        : "You dig through the pile. Under a torn blanket and a rusted kettle, you find a small wooden music box.";
+    },
+    choices: [
+      C("Take the music box", "yard_cart", true, null, { requiresFlag: "notMusicBoxYet", setFlag: "hasMusicBox", clearFlag: "notMusicBoxYet", onAction: function () { writeJournal("I found a music box inside the Cart Man's wagon."); } }),
+      C("Climb back out", "yard_cart", true, null)
+    ]
+  },
+  well: {
+    getText: function () {
+      let t = "An old stone well sits at the edge of the yard. ";
+      if (getSeason() === "Winter") t += "The stones are frosted over. Ice has formed around the rim. ";
+      t += "The rope is gone. You can't see the bottom.";
+      if (state.flags.droppedCoin) t += " You can't hear the coin hit the water. You never did.";
+      return t;
+    },
+    choices: [
+      C("Look down into the well", "well_look", true, "look"),
+      C("Listen to the well", "well_listen", true, "look"),
+      C("Shout your name into it", "well_shout", false, undefined, { setFlag: "shoutedName" }),
+      C("Drop a coin in", "well_coin", false, undefined, { requiresFlag: "hasCoin", setFlag: "droppedCoin", clearFlag: "hasCoin" }),
+      C("Drop the grey stone in", "well_stone", false, undefined, { requiresFlag: "stoleStone", setFlag: "droppedStone", clearFlag: "stoleStone" }),
+      back("yard")
+    ]
+  },
+  well_listen: { text: "You lean over the edge and listen. At first, there is nothing. Then, very faintly, you hear a sound. It sounds like someone humming. Or maybe it's just the wind moving through the stones.", choices: [back("well")] },
+  well_look: { text: "It smells like wet stone and deep earth. The water is a long way down. You can see a pale circle of it, reflecting the sky.", choices: [back("well")] },
+  well_shout: { text: "You shout your name. The well doesn't echo it back. The silence that follows is very long.", choices: [C("Go back", "well", true, null, J("I shouted my name into the well. It didn't echo back."))] },
+  well_coin: { text: "The coin falls for a long time. You never hear it hit the water. You wait, but the sound doesn't come.", choices: [C("Go back", "well", true, null, J("I dropped the tarnished coin into the well. I never heard it hit the water."))] },
+  well_stone: { text: "You drop Ivy's grey stone into the dark. You wait for the splash, but it never comes. Instead, a few seconds later, a warm gust of air rises up from the well. It smells like summer.", choices: [C("Go back", "well", true, null, J("I dropped Ivy's stone into the well. A warm wind rose up."))] },
+  ivy: {
+    getText: function () {
+      const s = getSeason(), f = state.flags;
+      let t = "";
+      if (!f.metIvy) t = "Ivy opens the door. She is holding a lamp she doesn't need. \"You're late,\" she says, like she's been expecting you for years.";
+      else if (f.isSick) t = "Ivy looks at you. \"You're pale. You've been standing in the rain, haven't you?\"";
+      else if (f.droppedStone) t = "Ivy is at her table. She doesn't look up. \"You dropped the stone in the well. I felt it.\"";
+      else if (f.stoleStone) t = "Ivy is at her table. She doesn't look up. \"You took a day. I hope you needed it.\"";
+      else {
+        t = "Ivy is at her table. She doesn't look up. \"Still here, then?\"";
+        if (s === "Winter") t += " The room is very cold. She is wrapped in a heavy blanket.";
+        if (s === "Summer") t += " Her window is open. You can hear the insects outside.";
+        if (state.day > 25) t = "Ivy is at her table. She looks up when you walk in. \"You've been here a long time now. Longer than most.\"";
+      }
+      return t;
+    },
+    choices: [
+      C("Ask her about the room", "ivy_room", true, "talk", { setFlag: "metIvy", onAction: function () { writeJournal("I met Ivy. She has been expecting me."); } }),
+      C("Ask her for medicine", "ivy_cure", true, "talk", { requiresFlag: "isSick" }),
+      C("Ask for something to plant", "ivy_seeds", true, "talk", { requiresFlag: "metIvy" }),
+      C("Show her the photograph", "ivy_photo", true, "talk", { requiresFlag: "openedDrawer" }),
+      C("Ask about the bird", "ivy_bird", true, "talk"),
+      C("Ask about the man with the cart", "ivy_cart", true, "talk"),
+      C("Ask about the stones on the mantelpiece", "ivy_stones", true, "talk", { requiresFlag: "metIvy" }),
+      C("Look around her house", "ivy_house", true, "look"),
+      back("room")
+    ]
+  },
+  ivy_seeds: {
+    getText: function () {
+      const f = state.flags;
+      if (f.hasSeeds || f.gardenPlanted) return "Ivy shakes her head. \"I only had the one packet. You'll have to make do.\"";
+      if (f.gardenDead) return "Ivy sighs. \"Pull out what's left of it. I'll find you another packet. Water it this time.\"";
+      return "Ivy reaches into a small wooden box and pulls out a paper packet. \"Here. Seeds. For the yard. The dirt is good, if you water it. It takes time, though. Days.\"";
+    },
+    choices: [
+      C("Take the seeds", "ivy", true, null, { requiresFlag: "notHasSeedsYet", setFlag: "hasSeeds", clearFlag: "notHasSeedsYet", onAction: function () { writeJournal("Ivy gave me a packet of seeds for the yard."); } }),
+      back("ivy")
+    ]
+  },
+  ivy_photo: { text: "You show Ivy the photograph. She stops breathing for a moment. \"That's S.,\" she says quietly. \"I wondered where he went. He stood by that tree for hours. Then one day, he just walked past the wall and didn't come back.\" She hands the photo back.", choices: [C("Go back", "ivy", true, null, J("Ivy told me the figure in the photo is S. He left and never came back."))] },
+  ivy_cure: { text: "Ivy nods. She goes to the fireplace and mixes some dried leaves and dark powder into a cup. \"Drink this. It tastes like the bottom of a well, but it will clear your chest.\"", choices: [C("Drink the tea", "room", true, null, { clearFlag: "isSick", onAction: function () { state.sickDays = 0; writeJournal("Ivy cured my cold with a bitter tea."); } })] },
+  ivy_bird: { text: "\"The bird?\" Ivy laughs. It's a dry sound. \"It's been here longer than I have. It doesn't want bread. It wants attention. But the bread doesn't hurt.\"", choices: [back("ivy")] },
+  ivy_cart: { text: "\"The man with the cart keeps what people leave behind. He doesn't steal. He just... waits. Don't give him anything you want back.\"", choices: [back("ivy")] },
+  ivy_stones: { text: "\"One for every year I've been here,\" Ivy says. \"Or every year I've been waiting. I forget which.\" She touches one. \"They don't get heavier. They just get older.\"", choices: [back("ivy")] },
+  ivy_room: { text: "\"That picture was of the last person who had your room. They left it behind. People leave things behind here. That's the whole point of the place.\"", choices: [back("ivy")] },
+  ivy_house: { text: "A single chair by a cold fireplace. On the mantelpiece, a row of smooth grey stones. There are twelve of them. The room smells like old smoke and rain.", choices: [C("Take one of the stones", "ivy_house_take", false, undefined, { requiresFlag: "metIvy" }), back("ivy")] },
+  ivy_house_take: { text: "You put a smooth grey stone in your pocket. It is heavier than it looks. When you look back, Ivy is watching you. She doesn't stop you.", choices: [C("Go back", "ivy", true, null, { setFlag: "stoleStone", onAction: function () { writeJournal("I stole a grey stone from Ivy's mantelpiece. She watched me do it."); } })] },
+  morning: {
+    getText: function () {
+      const f = state.flags;
+      if (f.lostTime) return "You were sick for five days. When you finally wake up, the sickness is gone, but you have lost almost a week. The room is dusty. The bread on the step is hard as stone. Time moved without you.";
+      if (f.isSick) return "While you were asleep: you cough through the night. You feel weak. You have 2 actions today.";
+      let t = "While you were asleep: bread outside your door.";
+      if (f.stoleStone) t = "While you were asleep: the step outside your door is bare. No bread today. The dust has settled.";
+      else if (state.daysAway > 1) t = "While you were away: bread outside your door. It is cold now. You were gone " + state.daysAway + " days. The dust has settled on everything you haven't touched.";
+      if (state.weather === "rain") t += " Rain is hitting the window.";
+      if (state.weather === "fog") t += " The window is completely white with fog.";
+      if (state.weather === "clear") t += " The sun is shining through the glass.";
+      if (state.dailyEvent === "storm") t += "\n\nA storm is raging outside. The wind is tearing at the roof. You feel exhausted. You only have 2 actions today.";
+      if (state.dailyEvent === "gift") t += "\n\nSomeone left a small bundle of dried flowers on the step.";
+      if (state.dailyEvent === "silent_bird") t += "\n\nThe morning is unusually quiet. You don't hear the bird.";
+      if (f.gardenPlanted && !f.gardenDead) t += (f.gardenGrowth || 0) >= 3 ? "\n\nThrough the window, you can see the pale blue flower has bloomed." : "\n\nThrough the window, you can see your plant is still growing.";
+      return t + "\n\nIt is " + getSeason() + ".";
+    },
+    choices: [
+      C("Eat it", "new_day", true, null, { clearFlag: "lostTime" }),
+      C("Save it", "new_day", true, null, { setFlag: "hasBread", clearFlag: "lostTime" }),
+      C("Go and thank her", "ivy", true, null, { clearFlag: "lostTime" })
+    ]
+  },
+  new_day: { text: "The light is different. You are awake.", choices: [C("Get up", "room", true, null)] },
+  day_end: {
+    getText: function () {
+      const hooks = [
+        "Somewhere is quiet now. Far off, someone is walking on gravel that isn't there.",
+        "The lamp in Ivy's window stays on a long time tonight.",
+        "Something knocks twice on the tree. Then stops.",
+        "The wind turns the pages of a book you left closed.",
+        "A cart wheel creaks in the dark. It does not come closer."
+      ];
+      return hooks[state.day % hooks.length] + "\n\nCome back tomorrow. Somewhere will remember.";
+    },
+    choices: []
+  }
+};
 
-    let state = {
-      day: 1,
-      actionsLeft: 3,
-      lastPlayedAt: Date.now(),
-      sceneId: "room",
-      flags: {},
-      daysAway: 0,
-      weather: "clear",
-      dailyEvent: "none",
-      sickDays: 0,
-      history: []
+const NO_SLEEP = ["new_day", "morning", "dream", "porch", "porch_sit", "day_end"];
+
+function show() {
+  if (state.dayOver && !state.sceneId.startsWith("night_")) state.sceneId = "day_end";
+  const scene = scenes[state.sceneId];
+  document.getElementById("actions").textContent =
+    state.sceneId === "day_end" ? "Day " + state.day : "Day " + state.day + " — Actions left: " + state.actionsLeft;
+  document.getElementById("text").textContent = scene.getText ? scene.getText() : scene.text;
+
+  const box = document.getElementById("choices");
+  box.innerHTML = "";
+  const canSleep = !NO_SLEEP.includes(state.sceneId) && !state.sceneId.startsWith("night_");
+
+  function sleepButton(label) {
+    const b = document.createElement("button");
+    b.className = "choice";
+    b.innerHTML = label + " <span class='tag'>rest</span>";
+    b.onclick = sleep;
+    box.appendChild(b);
+  }
+
+  if (state.actionsLeft <= 0 && canSleep) { sleepButton("Sleep"); return; }
+
+  scene.choices.forEach(function (choice) {
+    const f = state.flags;
+    if (choice.requiresFlag && !f[choice.requiresFlag]) return;
+    if (choice.requiresWeather && state.weather !== choice.requiresWeather) return;
+    if (choice.requiresDay && state.day < choice.requiresDay) return;
+    if (choice.requiresAllFlags && !choice.requiresAllFlags.every(function (x) { return f[x]; })) return;
+
+    const button = document.createElement("button");
+    button.className = "choice";
+    let tagHtml = "";
+    if (choice.tag !== null) {
+      tagHtml = " <span class='tag'>" + (choice.tag || (choice.free ? "look" : "do")) + "</span>";
+    }
+    button.innerHTML = choice.label + tagHtml;
+    button.onclick = function () {
+      if (!choice.free) state.actionsLeft--;
+      if (choice.setFlag) state.flags[choice.setFlag] = true;
+      if (choice.clearFlag) state.flags[choice.clearFlag] = false;
+      if (choice.onAction) choice.onAction();
+      state.sceneId = choice.next;
+      save(); show();
     };
+    box.appendChild(button);
+  });
 
-    function save() {
-      state.lastPlayedAt = Date.now();
-      localStorage.setItem("somewhere_save", JSON.stringify(state));
-    }
-
-    function load() {
-      const saved = localStorage.getItem("somewhere_save");
-      if (saved) {
-        state = JSON.parse(saved);
-        if (!state.flags) state.flags = {};
-        if (!state.actionsLeft) state.actionsLeft = 3;
-        if (!state.daysAway) state.daysAway = 0;
-        if (!state.weather) state.weather = "clear";
-        if (!state.dailyEvent) state.dailyEvent = "none";
-        if (!state.sickDays) state.sickDays = 0;
-        if (!state.history) state.history = [];
-      }
-    }
-
-    function beginGame() {
-      document.getElementById("start-screen").style.display = "none";
-      document.getElementById("game-ui").style.display = "block";
-      document.getElementById("support").style.display = "block";
-      load();
-      checkTime();
-      show();
-    }
-
-    function resetGame() {
-      if (confirm("Erase your memory of this place? You will start again at Day 1.")) {
-        localStorage.removeItem("somewhere_save");
-        state = {
-          day: 1, actionsLeft: 3, lastPlayedAt: Date.now(),
-          sceneId: "room", flags: {}, daysAway: 0, weather: "clear", dailyEvent: "none", sickDays: 0, history: []
-        };
-        save();
-        location.reload();
-      }
-    }
-
-    function checkTime() {
-      const now = new Date();
-      const last = new Date(state.lastPlayedAt);
-      const nowMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-      const lastMidnight = new Date(last.getFullYear(), last.getMonth(), last.getDate()).getTime();
-      const diffDays = Math.round((nowMidnight - lastMidnight) / (1000 * 60 * 60 * 24));
-      
-      if (diffDays > 0) {
-        state.day += diffDays;
-        state.daysAway = diffDays;
-        state.actionsLeft = state.flags.isSick ? 2 : 3;
-        state.sceneId = "morning";
-        rollWeather();
-        rollDailyEvent();
-      }
-    }
-
-    function getSeason() {
-      const dayInCycle = ((state.day - 1) % 28) + 1;
-      if (dayInCycle <= 7) return "Spring";
-      if (dayInCycle <= 14) return "Summer";
-      if (dayInCycle <= 21) return "Autumn";
-      return "Winter";
-    }
-
-    function rollWeather() {
-      const season = getSeason();
-      const roll = Math.random();
-      if (season === "Winter") {
-        if (roll < 0.6) state.weather = "rain"; else state.weather = "fog";
-      } else if (season === "Summer") {
-        if (roll < 0.7) state.weather = "clear"; else state.weather = "fog";
-      } else if (season === "Autumn") {
-        if (roll < 0.4) state.weather = "rain"; else if (roll < 0.6) state.weather = "fog"; else state.weather = "clear";
-      } else {
-        if (roll < 0.3) state.weather = "rain"; else if (roll < 0.5) state.weather = "fog"; else state.weather = "clear";
-      }
-    }
-
-    function rollDailyEvent() {
-      const roll = Math.random();
-      if (roll < 0.2) state.dailyEvent = "raven";
-      else if (roll < 0.4) state.dailyEvent = "storm";
-      else if (roll < 0.6) state.dailyEvent = "gift";
-      else if (roll < 0.8) state.dailyEvent = "silent_bird";
-      else state.dailyEvent = "none";
-    }
-
-    function writeJournal(text) {
-      const entry = "Day " + state.day + ": " + text;
-      if (!state.history.includes(entry)) {
-        state.history.push(entry);
-      }
-    }
-
-    function sleep() {
-      // NEW: If they have a plant, sleeping makes it grow
-      if (state.flags.gardenPlanted) {
-        if (state.flags.gardenWatered) {
-          state.flags.gardenGrowth = (state.flags.gardenGrowth || 0) + 1;
-          state.flags.gardenWatered = false; // It needs water again
-        } else {
-          // If not watered, it might die
-          if (Math.random() < 0.5) {
-            state.flags.gardenDead = true;
-          }
-        }
-      }
-
-      if (Math.random() < 0.2) {
-        state.sceneId = "night_wake";
-      } else {
-        state.day++;
-        state.actionsLeft = state.flags.isSick ? 2 : 3;
-        state.sceneId = "morning";
-      }
-      save();
-      show();
-    }
-
-    const scenes = {
-      room: {
-        getText: function() {
-          let t = "One window. A bed with a frame but no mattress. A pin where a picture used to be, and a square of unfaded paint around it.";
-          if (state.day > 15) t = "The room feels less like a stranger's now. The pin is still there. The paint still faded around it.";
-          
-          if (state.flags.sawNote) t += " You know about S. now. The note is still in your pocket.";
-          if (state.flags.hasKey && !state.flags.openedDrawer) t += " There is a small locked drawer under the window.";
-          if (state.flags.hasStoneHidden) t += " A loose floorboard sits slightly ajar.";
-          else t += " One of the floorboards looks loose.";
-          if (state.flags.hasBook) t += "\n\nYou have a book from the library.";
-          if (state.flags.hasMusicBox) t += "\n\nA small wooden music box sits on the windowsill.";
-          if (state.flags.isSick) t += "\n\nYour chest hurts. Every breath is a shallow rasp. You need to rest or find a cure.";
-          return t;
-        },
-        choices: [
-          { label: "Look closely at the pin", next: "room_pin", free: true, tag: "look" },
-          { label: "Look at the clean paint", next: "paint", free: true, tag: "look" },
-          { label: "Look under the mattress", next: "mattress", free: true, tag: "look" },
-          { label: "Look at the bookshelf", next: "bookshelf", free: true, tag: "look" },
-          { label: "Lift the loose floorboard", next: "floorboard", free: true, tag: "look" },
-          { label: "Read the book you borrowed", next: "borrowed_book", free: true, requiresFlag: "hasBook", tag: "read" },
-          { label: "Wind the music box", next: "music_box", free: true, requiresFlag: "hasMusicBox", tag: "listen" },
-          { label: "Sleep on the bed frame", next: "dream", free: false, tag: "sleep" },
-          { label: "Open the drawer", next: "drawer_open", free: false, requiresFlag: "hasKey" },
-          { label: "Open the window", next: "window", free: false },
-          { label: "Sit on the porch", next: "porch", free: true, tag: "look" },
-          { label: "Go see Ivy", next: "ivy", free: false },
-          { label: "Go out to the yard", next: "yard", free: false }
-        ]
-      },
-      music_box: {
-        text: "You open the lid and turn the little brass key. A soft, haunting melody begins to play. It sounds like a lullaby, but the notes are slightly off. It makes you feel sleepy and sad at the same time.",
-        choices: [{ label: "Close the box", next: "room", free: true, tag: null }]
-      },
-      borrowed_book: {
-        text: "You sit on the floor by the window and open the book. It smells like dust and old paper. The words pull you in completely.",
-        choices: [{ label: "Close the book", next: "room", free: true, tag: null }]
-      },
-      night_wake: {
-        text: "You wake up. It is completely dark. The air in the room is freezing. Through the window, the sky is a deep, unnatural purple. It is 3:00 AM. The rules of the world feel different right now.",
-        choices: [
-          { label: "Look out the window", next: "night_window", free: true, tag: null },
-          { label: "Walk into the yard in the dark", next: "night_yard", free: true, tag: null },
-          { label: "Go back to sleep", next: "morning", free: true, tag: null, onAction: function() { state.day++; state.actionsLeft = 3; } }
-        ]
-      },
-      night_window: {
-        text: "You look through the glass. The leaning tree is glowing faintly, like it is covered in moonlight. The stone wall is pitch black. You can't see Ivy's light.",
-        choices: [{ label: "Step back", next: "night_wake", free: true, tag: null }]
-      },
-      night_yard: {
-        text: "You step outside. The mud is freezing cold on your feet. The tree is glowing. And standing by the stone wall... is a figure. It is wearing a long coat. It is facing away from you.",
-        choices: [
-          { label: "Walk toward the figure", next: "night_figure", free: true, tag: null },
-          { label: "Look at the glowing tree", next: "night_tree", free: true, tag: null },
-          { label: "Go back inside", next: "night_wake", free: true, tag: null }
-        ]
-      },
-      night_figure: {
-        text: "You walk closer. The figure doesn't turn around. You realize the coat it is wearing is exactly the one from the Cart Man's wagon. The one that is older than yours. You reach out to touch its shoulder, and it dissolves into a flock of moths.",
-        choices: [{ label: "Step back", next: "night_yard", free: true, tag: null, onAction: function() { writeJournal("I saw a figure in the yard at 3 AM. It dissolved into moths."); } }]
-      },
-      night_tree: {
-        text: "You touch the bark of the tree. It is warm. The cuts in the bark are glowing gold. You can read the name that was half-finished. It is your name.",
-        choices: [{ label: "Step back", next: "night_yard", free: true, tag: null, onAction: function() { writeJournal("At 3 AM, I saw my own name carved into the tree."); } }]
-      },
-      floorboard: {
-        getText: function() {
-          let t = "You lift the heavy wooden board. The space beneath is dark and smells of dry earth.";
-          if (state.flags.hasStoneHidden) t += " Ivy's smooth grey stone is resting in the dirt.";
-          else if (state.flags.hidKey) t += " The iron key is tucked safely into the corner.";
-          else t += " There is nothing hidden here right now.";
-          return t;
-        },
-        choices: [
-          { label: "Hide the grey stone here", next: "room", free: true, requiresFlag: "stoleStone", setFlag: "hasStoneHidden", clearFlag: "stoleStone", tag: null, onAction: function() { writeJournal("I hid Ivy's stone under the floorboard."); } },
-          { label: "Take the stone back", next: "room", free: true, requiresFlag: "hasStoneHidden", setFlag: "stoleStone", clearFlag: "hasStoneHidden", tag: null, onAction: function() { writeJournal("I took the stone back from the floorboard."); } },
-          { label: "Drop the board", next: "room", free: true, tag: null }
-        ]
-      },
-      porch: {
-        getText: function() {
-          let t = "You sit on the wooden step outside the door. ";
-          if (state.weather === "rain") t += "It is raining. The water runs off the roof and makes a soft sound in the mud. The tree leans in the wind.";
-          else if (state.weather === "fog") t += "The fog is thick. You can't see the tree, or the well, or the wall. The world has been erased. You are just sitting in a white room.";
-          else t += "The sun is out. The mud is finally starting to dry. The tree casts a long, crooked shadow.";
-          
-          if (state.day > 30) t += " You've been sitting on this step for a long time.";
-          return t;
-        },
-        choices: [
-          { label: "Just sit for a while", next: "porch_sit", free: true, tag: "rest" },
-          { label: "Go back inside", next: "room", free: true, tag: null }
-        ]
-      },
-      porch_sit: {
-        getText: function() {
-          let t = "You sit. You don't think about anything in particular. The world feels very quiet. ";
-          if (state.weather === "rain") t += "The rain keeps falling. It doesn't stop.";
-          if (state.weather === "fog") t += "The fog doesn't move. It just waits.";
-          if (state.weather === "clear") t += "The sun is warm on your face.";
-          return t;
-        },
-        choices: [{ label: "Go back inside", next: "room", free: true, tag: null }]
-      },
-      dream: {
-        getText: function() {
-          let t = "You close your eyes on the wooden frame. The room drops away. You are standing in the yard, but it is summer, and the tree is perfectly straight. ";
-          if (state.flags.stoleStone) t += "\n\nYour pocket is heavy. You pull out the stone. It is ticking like a watch. You open your hand and it is a small grey bird. It flies away.";
-          else if (state.flags.openedDrawer) t += "\n\nSomeone is standing beside the tree. They are wearing your coat. You try to walk toward them, but the mud pulls at your feet. They turn. They have no face.";
-          else if (state.flags.birdFed) t += "\n\nThe bird lands on your shoulder. It whispers a word into your ear. You immediately forget what it said, but you know it was your name.";
-          else t += "\n\nThere is a door in the middle of the yard, standing by itself. You open it. There is only a brick wall behind it.";
-          t += "\n\nThe dream starts to fray at the edges. It is time to wake up.";
-          return t;
-        },
-        choices: [{ label: "Wake up", next: "morning", free: true, tag: null }]
-      },
-      bookshelf: {
-        text: "A crooked wooden shelf is nailed to the wall. There is a book from a previous resident, and a blank journal with your name on it.",
-        choices: [
-          { label: "Read the old book", next: "book_read_1", free: true, tag: "read" },
-          { label: "Read your own journal", next: "journal", free: true, tag: "read" },
-          { label: "Go back", next: "room", free: true, tag: null }
-        ]
-      },
-      journal: {
-        getText: function() {
-          if (state.history.length === 0) {
-            return "You open the blank journal. The pages are empty. Your story here hasn't started yet.";
-          }
-          let t = "You open your journal. The pages are filled with your own handwriting.\n\n";
-          state.history.forEach(function(entry) {
-            t += entry + "\n";
-          });
-          return t;
-        },
-        choices: [{ label: "Close the journal", next: "bookshelf", free: true, tag: null }]
-      },
-      book_read_1: {
-        text: "Page 1. The handwriting is neat.\n\n\"I arrived today. The woman with the lamp says the room is mine. I don't believe her. But I am tired. I will sleep.\"",
-        choices: [{ label: "Turn the page", next: "book_read_2", free: true, tag: "read" }]
-      },
-      book_read_2: {
-        text: "Page 2.\n\n\"I found a feather in the yard. I gave it to the man with the cart. He gave me a coin. I threw it in the well. I never heard it hit the water.\"",
-        choices: [{ label: "Turn the page", next: "book_read_3", free: true, tag: "read" }]
-      },
-      book_read_3: {
-        text: "Page 3.\n\n\"The bird sits on the branch. It knows my name, but it won't say it. I have been here for three weeks. Or three years. I am starting to forget which.\"",
-        choices: [
-          { label: "Close the book", next: "bookshelf", free: true, tag: null },
-          { label: "Read page 4", next: "book_read_4", free: true, tag: "read" }
-        ]
-      },
-      book_read_4: {
-        text: "Page 4. The handwriting is getting messy.\n\n\"I am leaving. I am going past the wall. I left my coat in the cart. If you are reading this, the room is yours now. Don't look at the photograph.\"",
-        choices: [{ label: "Close the book", next: "bookshelf", free: true, tag: null }]
-      },
-      room_pin: {
-        text: "It's just a pin. You touch it. It's cold. You wonder what picture hung there, and why someone took the picture but left the pin behind.",
-        choices: [{ label: "Go back", next: "room", free: true, tag: null }]
-      },
-      drawer_open: {
-        text: "The key turns with a stiff click. Inside the drawer is a single photograph. It's a picture of the leaning tree in the yard, but it's summer, and the tree is straight.",
-        choices: [{ 
-          label: "Go back", next: "room", free: true, tag: null, 
-          setFlag: "openedDrawer", 
-          onAction: function() { writeJournal("I unlocked the drawer and found a photograph of the tree when it was straight."); }
-        }]
-      },
-      paint: {
-        text: "The paint is brighter than the rest of the wall. Someone lived here long enough for the wall to fade around their picture.",
-        choices: [{ label: "Go back", next: "room", free: true, tag: null }]
-      },
-      mattress: {
-        getText: function() {
-          return "A note, in handwriting that isn't yours. \"The room is yours now. Feed the bird. Don't trust the man with the cart. — S.\"";
-        },
-        choices: [
-          { 
-            label: "Keep the note", next: "room", free: true, tag: null, 
-            setFlag: "sawNote", 
-            onAction: function() { writeJournal("I found a note from S. warning me about the man with the cart."); }
-          },
-          { label: "Leave it", next: "room", free: true, tag: null }
-        ]
-      },
-      window: {
-        getText: function() {
-          let t = "The window sticks, then gives. ";
-          if (state.weather === "rain") t += "Rain hammers against the glass. Past it, the wall that shouldn't be there is dark and wet. Ivy's light is on.";
-          else if (state.weather === "fog") t += "You can't see anything but white. The wall is gone. Ivy's light is a pale yellow smudge in the fog.";
-          else t += "Sunlight hits the mud. The wall that shouldn't be there casts a strange shadow. Ivy's light is off.";
-          
-          if (state.dailyEvent === "raven") t += "\n\nA large black raven sits on the windowsill. It is looking right at you.";
-          return t;
-        },
-        choices: [{ label: "Go back", next: "room", free: true, tag: null }]
-      },
-      yard: {
-        getText: function() {
-          const season = getSeason();
-          let t = "The yard is mostly mud. ";
-          
-          if (season === "Winter") {
-            t = "The yard is frozen solid. The mud is hard as stone. Frost clings to the tree. ";
-          } else if (season === "Autumn") {
-            t = "The yard is covered in dead brown leaves. The wind is cold. ";
-          } else if (season === "Summer") {
-            t = "The yard is dry and cracked from the heat. The tree looks tired. ";
-          }
-          
-          if (state.weather === "rain" || state.dailyEvent === "storm") {
-            t += "The rain is freezing. ";
-            if (!state.flags.isSick) {
-              t += "You start to shiver. If you stay out here too long, you might get sick.";
-            }
-          }
-          
-          if (state.weather === "fog") t += "The fog is so thick you can barely see the tree. ";
-          t += " The wall with the door is behind you.";
-          
-          if (state.flags.foundFeather) t += " The feather you found is still stuck in the bark of the tree.";
-          if (state.flags.birdFed && state.dailyEvent !== "silent_bird") t += " The bird is still perched on the low branch.";
-          if (state.flags.birdFed && state.flags.stoleStone && !state.flags.hasStoneHidden) t += "\n\nA grey hare sits at the edge of the yard. It is perfectly still. It is watching you.";
-          if (state.dailyEvent === "gift") t += "\n\nSomeone has left a small, tied bundle of dried flowers on the porch step.";
-          
-          return t;
-        },
-        choices: [
-          { label: "Look at the tree", next: "yard_tree", free: true, tag: "look" },
-          { label: "Look at the bird", next: "yard_bird", free: true, tag: "look" },
-          { label: "Look at the stone wall", next: "founder_wall", free: true, tag: "look" },
-          // NEW: The Garden
-          { label: "Look at the patch of dirt", next: "garden", free: true, tag: "look" },
-          { label: "Follow the grey hare", next: "hare_secret", free: false, requiresAllFlags: ["birdFed", "stoleStone"] },
-          { label: "Go to the ruined library", next: "library", free: false },
-          { 
-            label: "Pick up the feather", next: "yard", free: false, 
-            setFlag: "foundFeather", 
-            onAction: function() { writeJournal("I found a feather stuck in the bark of the leaning tree."); }
-          },
-          { label: "Approach the man with the cart", next: "yard_cart", free: false },
-          { label: "Go to the old stone well", next: "well", free: false },
-          { 
-            label: "Stand in the rain", next: "catch_cold", free: false, 
-            requiresFlag: "notSickYet", requiresWeather: "rain" 
-          },
-          { label: "Go back inside", next: "room", free: true, tag: null }
-        ]
-      },
-      // NEW: The Garden Scene
-      garden: {
-        getText: function() {
-          if (state.flags.gardenDead) {
-            return "The plant is withered and brown. You didn't water it enough. It's dead now.";
-          }
-          if (!state.flags.gardenPlanted) {
-            return "There is a patch of soft, dark dirt near the wall. It looks like good soil for planting.";
-          }
-          
-          // It's planted. Let's check growth.
-          const growth = state.flags.gardenGrowth || 0;
-          let t = "You look at the patch of dirt. ";
-          
-          if (growth === 0) t += "A tiny green sprout has broken through the soil.";
-          else if (growth === 1) t += "The sprout is taller now. It has two small leaves.";
-          else if (growth === 2) t += "The plant has grown a bud. It looks like it will bloom soon.";
-          else t += "A beautiful, pale blue flower is blooming. It sways gently in the wind.";
-          
-          if (!state.flags.gardenWatered) t += " The dirt is dry. It needs water.";
-          else t += " The dirt is damp.";
-          
-          return t;
-        },
-        choices: [
-          { 
-            label: "Plant the seeds", next: "garden", free: false, 
-            requiresFlag: "hasSeeds", setFlag: "gardenPlanted", clearFlag: "hasSeeds", tag: "do",
-            onAction: function() { writeJournal("I planted the seeds Ivy gave me."); }
-          },
-          { 
-            label: "Water the plant", next: "garden", free: false, 
-            requiresFlag: "gardenPlanted", setFlag: "gardenWatered", tag: "do",
-            onAction: function() { writeJournal("I watered the plant."); }
-          },
-          { 
-            label: "Pull the dead plant out", next: "garden", free: false, 
-            requiresFlag: "gardenDead", clearFlag: "gardenDead", clearFlag: "gardenPlanted", tag: "do"
-          },
-          { label: "Go back", next: "yard", free: true, tag: null }
-        ]
-      },
-      catch_cold: {
-        text: "You stand in the freezing rain until your clothes are soaked through. It feels good for a moment. Then the shivering starts. You have caught a cold.",
-        choices: [{ 
-          label: "Go inside", next: "room", free: true, tag: null, 
-          setFlag: "isSick", clearFlag: "notSickYet",
-          onAction: function() { writeJournal("I stood in the freezing rain and caught a cold."); }
-        }]
-      },
-      library: {
-        text: "The ruined library is half-collapsed. The roof is gone, and the rain has rotted most of the shelves. But a few books are still dry, sitting on a stone table.",
-        choices: [
-          { label: "Read 'Frankenstein'", next: "lib_frank_1", free: true, tag: "read" },
-          { label: "Read 'The Yellow Wallpaper'", next: "lib_yellow_1", free: true, tag: "read" },
-          { label: "Read the old poetry book", next: "lib_poem_1", free: true, tag: "read" },
-          { label: "Take 'Frankenstein' back to your room", next: "library", free: false, requiresFlag: "notBookYet", setFlag: "hasBook", clearFlag: "notBookYet", onAction: function() { writeJournal("I borrowed Frankenstein from the ruined library."); } },
-          { label: "Go back to the yard", next: "yard", free: true, tag: null }
-        ]
-      },
-      lib_frank_1: {
-        text: "You open the book. It is a story about a man who creates life, and then abandons it.\n\n\"It was on a dreary night of November that I beheld the accomplishment of my toils. With an anxiety that almost amounted to agony, I collected the instruments of life around me...\"",
-        choices: [{ label: "Turn the page", next: "lib_frank_2", free: true, tag: "read" }]
-      },
-      lib_frank_2: {
-        text: "\"...that I might infuse a spark of being into the lifeless thing that lay at my feet. I saw the dull yellow eye of the creature open; it breathed hard, and a convulsive motion agitated its limbs.\"",
-        choices: [
-          { label: "Close the book", next: "library", free: true, tag: null },
-          { label: "Turn the page", next: "lib_frank_3", free: true, tag: "read" }
-        ]
-      },
-      lib_frank_3: {
-        text: "\"I had worked hard for nearly two years, for the sole purpose of infusing life into an inanimate body. I had deprived myself of rest and health. I had desired it with an ardour that far exceeded moderation; but now that I had finished, the beauty of the dream vanished, and breathless horror and disgust filled my heart.\"",
-        choices: [{ label: "Close the book", next: "library", free: true, tag: null }]
-      },
-      lib_yellow_1: {
-        text: "You open the book. It is the diary of a woman confined to a room. She is not allowed to write, but she writes anyway.\n\n\"John is a physician, and perhaps—(I would not say it to a living soul, of course, but this is dead paper and a great relief to my mind)—perhaps that is one reason I do not get well faster.\"",
-        choices: [{ label: "Turn the page", next: "lib_yellow_2", free: true, tag: "read" }]
-      },
-      lib_yellow_2: {
-        text: "\"I don't like our room a bit. I wanted one downstairs that opened on the piazza and had roses all over the window, and such pretty old-fashioned chintz hangings! But John would not hear of it.\"",
-        choices: [
-          { label: "Close the book", next: "library", free: true, tag: null },
-          { label: "Turn the page", next: "lib_yellow_3", free: true, tag: "read" }
-        ]
-      },
-      lib_yellow_3: {
-        text: "\"There is a strange mark on the wallpaper. It is a woman stooping down and creeping about behind that pattern. I don't like it at all. I wonder if they all come out of that wallpaper as I did?\"",
-        choices: [{ label: "Close the book", next: "library", free: true, tag: null }]
-      },
-      lib_poem_1: {
-        text: "You open the poetry book. The pages are fragile.\n\n\"Once upon a midnight dreary, while I pondered, weak and weary,\nOver many a quaint and curious volume of forgotten lore—\nWhile I nodded, nearly napping, suddenly there came a tapping,\nAs of some one gently rapping, rapping at my chamber door.\"",
-        choices: [
-          { label: "Close the book", next: "library", free: true, tag: null },
-          { label: "Turn the page", next: "lib_poem_2", free: true, tag: "read" }
-        ]
-      },
-      lib_poem_2: {
-        text: "\"'Tis some visitor,\" I muttered, \"tapping at my chamber door—\nOnly this and nothing more.\"\n\nYou stop reading. The rapping in the poem sounds exactly like the sound the bird makes when it pecks at the tree.",
-        choices: [{ label: "Close the book", next: "library", free: true, tag: null }]
-      },
-      hare_secret: {
-        text: "You follow the hare. It moves slowly, like it wants you to keep up. It leads you behind the leaning tree, to a patch of grass you've never noticed before. There is a small iron door in the ground. It is already open.",
-        choices: [
-          { label: "Go down into the dark", next: "hare_room", free: false },
-          { label: "Step back", next: "yard", free: true, tag: null }
-        ]
-      },
-      hare_room: {
-        text: "It is a small cellar. It smells like earth. There is a table with a single candle burning. On the table is a letter addressed to you, and a brass compass that points to nothing.",
-        choices: [
-          { 
-            label: "Take the compass", next: "yard", free: true, tag: null, 
-            setFlag: "hasCompass",
-            onAction: function() { writeJournal("I followed the grey hare to a cellar and took a compass that points to nothing."); }
-          },
-          { label: "Read the letter", next: "hare_letter", free: true, tag: "read" }
-        ]
-      },
-      hare_letter: {
-        text: "\"If you found this, you are paying attention. The compass doesn't point north. It points to the thing you are looking for. Or the thing looking for you. Be careful. — The Hare.\"",
-        choices: [{ label: "Leave the cellar", next: "yard", free: true, tag: null }]
-      },
-      founder_wall: {
-        getText: function() {
-          let t = "A low stone wall runs along the edge of the yard. ";
-          if (state.weather === "rain") t += "Water runs down the names, making them look like they are crying. ";
-          if (state.weather === "fog") t += "The fog makes it hard to read the names. ";
-          t += "Names are carved into it. Some are deep. Some are barely there.\n\n";
-          founders.forEach(function(name) { t += "— " + name + "\n"; });
-          t += "\nThe stone is cold, but the names feel warm.";
-          return t;
-        },
-        choices: [{ label: "Go back", next: "yard", free: true, tag: null }]
-      },
-      yard_tree: {
-        getText: function() {
-          const season = getSeason();
-          let t = "The tree has deep cuts in the bark. Someone tried to carve their name here a long time ago. It's half-finished.";
-          
-          if (season === "Winter") t += " It is completely bare. The branches look like broken fingers.";
-          else if (season === "Autumn") t += " Most of the leaves have fallen.";
-          else if (season === "Summer") t += " The leaves are dark green and thick.";
-          else t += " Small green buds are starting to appear.";
-          
-          if (state.flags.openedDrawer) t += " You think about the photograph in your pocket.";
-          if (state.flags.carvedName) t += " Beneath the half-finished name, you have carved your own.";
-          
-          return t;
-        },
-        choices: [
-          { label: "Hold the photograph against the tree", next: "yard_tree_photo", free: true, requiresFlag: "openedDrawer", tag: "look" },
-          { label: "Carve your name into the bark", next: "yard_tree_carve", free: false, requiresDay: 50, tag: "do" },
-          { label: "Go back", next: "yard", free: true, tag: null }
-        ]
-      },
-      yard_tree_carve: {
-        text: "You take a sharp stone and carve your name into the bark, right below the half-finished one. It takes a long time. When you are done, your hand is bleeding, but your name is there. It will be here long after you leave.",
-        choices: [{ 
-          label: "Step back", next: "yard", free: true, tag: null, 
-          setFlag: "carvedName",
-          onAction: function() { writeJournal("On Day 50, I carved my name into the leaning tree."); }
-        }]
-      },
-      yard_tree_photo: {
-        text: "You hold the photograph up to the bark. The tree in the picture is straight. There is a person standing beside it, wearing a coat exactly like yours. When you lower the photo, the yard is empty.",
-        choices: [{ 
-          label: "Go back", next: "yard", free: true, tag: null, 
-          setFlag: "checkedPhoto",
-          onAction: function() { writeJournal("I held the photograph up to the tree and saw a figure wearing my coat."); }
-        }]
-      },
-      yard_bird: {
-        getText: function() {
-          if (state.dailyEvent === "silent_bird") return "The branch is empty. The bird is gone today.";
-          
-          let t = "A small brown bird sits on a low branch of the leaning tree. ";
-          if (state.weather === "rain") t += "It looks wet and miserable. ";
-          t += "It's watching you.";
-          if (state.flags.hasBread && !state.flags.birdFed) t += " It keeps looking at the bread in your hand.";
-          if (state.flags.birdFed && !state.flags.hasKey) t += " It chirps softly. It remembers you. There is something shiny on the branch next to it.";
-          if (state.flags.hasKey) t += " It chirps softly. It remembers you.";
-          
-          if (state.day > 20) t += " You realize you've known this bird for weeks now.";
-          return t;
-        },
-        choices: [
-          { label: "Feed it the bread", next: "bird_fed", free: false, requiresFlag: "hasBread" },
-          { label: "Take the shiny thing", next: "take_key", free: false, requiresFlag: "birdFed" },
-          { label: "Just watch it", next: "yard", free: true, tag: "look" },
-          { label: "Go back", next: "yard", free: true, tag: null }
-        ]
-      },
-      bird_fed: {
-        text: "You crumble the bread on the branch. The bird hops down and eats. It doesn't fly away when you move. It just stays.",
-        choices: [{ 
-          label: "Go back", next: "yard", free: true, tag: null, 
-          setFlag: "birdFed", clearFlag: "hasBread",
-          onAction: function() { writeJournal("I fed the little brown bird."); }
-        }]
-      },
-      take_key: {
-        text: "You reach out slowly. The bird doesn't move. You pick up a small, heavy iron key. It's cold.",
-        choices: [{ 
-          label: "Go back", next: "yard", free: true, tag: null, 
-          setFlag: "hasKey",
-          onAction: function() { writeJournal("The bird left a small iron key on the branch. I took it."); }
-        }]
-      },
-      yard_cart: {
-        getText: function() {
-          let t = "A man is standing by the leaning tree. ";
-          if (state.weather === "fog") t += "You didn't see him until you were right next to him. ";
-          t += "He has a wooden cart, but there's no horse. The cart is filled with things that look like they belong to other people.";
-          
-          if (state.day > 20) t += " The man nods at you. He recognizes you now.";
-          if (state.flags.sawNote) t += " You remember the note under the mattress. *Don't trust the man with the cart.*";
-          return t;
-        },
-        choices: [
-          { label: "Trade the feather for a coin", next: "cart_trade", free: true, requiresFlag: "foundFeather", tag: "talk" },
-          { label: "Ask him what he's selling", next: "cart_talk", free: true, tag: "talk" },
-          { label: "Ask about the coat in the cart", next: "cart_coat", free: true, tag: "talk" },
-          { label: "Show him the photograph", next: "cart_photo", free: true, requiresFlag: "openedDrawer", tag: "talk" },
-          { label: "Climb into the back of the cart", next: "cart_inside", free: false, tag: "do" },
-          { label: "Look closely at the cart", next: "cart_look", free: true, tag: "look" },
-          { label: "Walk away", next: "yard", free: true, tag: null }
-        ]
-      },
-      cart_photo: {
-        text: "You show him the photograph. He looks at it for a long time. \"That's S.,\" the man says. \"The one who left you the note. He wore that coat. He stood by that tree.\" He hands the photo back. \"He's not coming back.\"",
-        choices: [{ 
-          label: "Go back", next: "yard_cart", free: true, tag: null,
-          onAction: function() { writeJournal("The Cart Man told me the figure in the photo is S."); }
-        }]
-      },
-      cart_coat: {
-        text: "\"It's yours,\" the man says. \"Or it will be. Everything in the cart is waiting for someone to leave it behind. That's what I do. I wait for the things people forget.\"",
-        choices: [{ label: "Go back", next: "yard_cart", free: true, tag: null }]
-      },
-      cart_trade: {
-        text: "You hand him the feather. He looks at it for a long time. He puts it in a small wooden box and closes the lid. \"For the well,\" he says, handing you a tarnished coin. \"It's what she would have wanted.\"",
-        choices: [{ 
-          label: "Go back", next: "yard_cart", free: true, tag: null, 
-          setFlag: "hasCoin", clearFlag: "foundFeather",
-          onAction: function() { writeJournal("I traded the feather to the man with the cart for a tarnished coin."); }
-        }]
-      },
-      cart_talk: {
-        text: "\"I don't sell things,\" the man says. His voice sounds like dry leaves. \"I keep things safe. For people who leave. If you ever leave, I can keep your things safe.\"",
-        choices: [{ label: "Go back", next: "yard_cart", free: true, tag: null }]
-      },
-      cart_look: {
-        text: "Inside the cart is a hairbrush, a broken pocket watch, and a coat that looks exactly like yours, but older.",
-        choices: [{ label: "Go back", next: "yard_cart", free: true, tag: null }]
-      },
-      cart_inside: {
-        text: "You pull yourself up into the back of the cart. It is much deeper than it looks from the outside. The things people left behind are piled high. It smells like rain and old wood.",
-        choices: [
-          { label: "Search the pile", next: "cart_search", free: false },
-          { label: "Climb back out", next: "yard_cart", free: true, tag: null }
-        ]
-      },
-      cart_search: {
-        getText: function() {
-          if (state.flags.hasMusicBox) {
-            return "You search the pile again, but there is nothing else here. Just old things waiting for their owners.";
-          }
-          return "You dig through the pile. Under a torn blanket and a rusted kettle, you find a small wooden music box.";
-        },
-        choices: [
-          { 
-            label: "Take the music box", next: "yard_cart", free: true, tag: null, 
-            requiresFlag: "notMusicBoxYet", setFlag: "hasMusicBox", clearFlag: "notMusicBoxYet",
-            onAction: function() { writeJournal("I found a music box inside the Cart Man's wagon."); }
-          },
-          { label: "Climb back out", next: "yard_cart", free: true, tag: null }
-        ]
-      },
-      well: {
-        getText: function() {
-          let t = "An old stone well sits at the edge of the yard. ";
-          if (getSeason() === "Winter") t += "The stones are frosted over. Ice has formed around the rim. ";
-          t += "The rope is gone. You can't see the bottom.";
-          if (state.flags.droppedCoin) t += " You can't hear the coin hit the water. You never did.";
-          return t;
-        },
-        choices: [
-          { label: "Look down into the well", next: "well_look", free: true, tag: "look" },
-          { label: "Listen to the well", next: "well_listen", free: true, tag: "look" },
-          { label: "Shout your name into it", next: "well_shout", free: false, setFlag: "shoutedName" },
-          { label: "Drop a coin in", next: "well_coin", free: false, requiresFlag: "hasCoin", setFlag: "droppedCoin", clearFlag: "hasCoin" },
-          { label: "Drop the grey stone in", next: "well_stone", free: false, requiresFlag: "stoleStone", setFlag: "droppedStone", clearFlag: "stoleStone" },
-          { label: "Go back", next: "yard", free: true, tag: null }
-        ]
-      },
-      well_listen: {
-        text: "You lean over the edge and listen. At first, there is nothing. Then, very faintly, you hear a sound. It sounds like someone humming. Or maybe it's just the wind moving through the stones.",
-        choices: [{ label: "Go back", next: "well", free: true, tag: null }]
-      },
-      well_look: {
-        text: "It smells like wet stone and deep earth. The water is a long way down. You can see a pale circle of it, reflecting the sky.",
-        choices: [{ label: "Go back", next: "well", free: true, tag: null }]
-      },
-      well_shout: {
-        text: "You shout your name. The well doesn't echo it back. The silence that follows is very long.",
-        choices: [{ 
-          label: "Go back", next: "well", free: true, tag: null,
-          onAction: function() { writeJournal("I shouted my name into the well. It didn't echo back."); }
-        }]
-      },
-      well_coin: {
-        text: "The coin falls for a long time. You never hear it hit the water. You wait, but the sound doesn't come.",
-        choices: [{ 
-          label: "Go back", next: "well", free: true, tag: null,
-          onAction: function() { writeJournal("I dropped the tarnished coin into the well. I never heard it hit the water."); }
-        }]
-      },
-      well_stone: {
-        text: "You drop Ivy's grey stone into the dark. You wait for the splash, but it never comes. Instead, a few seconds later, a warm gust of air rises up from the well. It smells like summer.",
-        choices: [{ 
-          label: "Go back", next: "well", free: true, tag: null,
-          onAction: function() { writeJournal("I dropped Ivy's stone into the well. A warm wind rose up."); }
-        }]
-      },
-      ivy: {
-        getText: function() {
-          const season = getSeason();
-          let t = "";
-          if (!state.flags.metIvy) t = "Ivy opens the door. She is holding a lamp she doesn't need. \"You're late,\" she says, like she's been expecting you for years.";
-          else if (state.flags.isSick) t = "Ivy looks at you. \"You're pale. You've been standing in the rain, haven't you?\"";
-          else if (state.flags.droppedStone) t = "Ivy is at her table. She doesn't look up. \"You dropped the stone in the well. I felt it.\"";
-          else if (state.flags.stoleStone) t = "Ivy is at her table. She doesn't look up. \"You took a day. I hope you needed it.\"";
-          else {
-            t = "Ivy is at her table. She doesn't look up. \"Still here, then?\"";
-            if (season === "Winter") t += " The room is very cold. She is wrapped in a heavy blanket.";
-            if (season === "Summer") t += " Her window is open. You can hear the insects outside.";
-            
-            if (state.day > 25) t = "Ivy is at her table. She looks up when you walk in. \"You've been here a long time now. Longer than most.\"";
-          }
-          return t;
-        },
-        choices: [
-          { label: "Ask her about the room", next: "ivy_room", free: true, tag: "talk", setFlag: "metIvy", onAction: function() { writeJournal("I met Ivy. She has been expecting me."); } },
-          { label: "Ask her for medicine", next: "ivy_cure", free: true, tag: "talk", requiresFlag: "isSick" },
-          { label: "Ask for something to plant", next: "ivy_seeds", free: true, tag: "talk", requiresFlag: "metIvy" },
-          { label: "Show her the photograph", next: "ivy_photo", free: true, requiresFlag: "openedDrawer", tag: "talk" },
-          { label: "Ask about the bird", next: "ivy_bird", free: true, tag: "talk" },
-          { label: "Ask about the man with the cart", next: "ivy_cart", free: true, tag: "talk" },
-          { label: "Ask about the stones on the mantelpiece", next: "ivy_stones", free: true, requiresFlag: "metIvy", tag: "talk" },
-          { label: "Look around her house", next: "ivy_house", free: true, tag: "look" },
-          { label: "Go back", next: "room", free: true, tag: null }
-        ]
-      },
-      // NEW: Ivy gives seeds
-      ivy_seeds: {
-        getText: function() {
-          if (state.flags.hasSeeds || state.flags.gardenPlanted || state.flags.gardenDead) {
-            return "Ivy shakes her head. \"I only had the one packet. You'll have to make do.\"";
-          }
-          return "Ivy reaches into a small wooden box and pulls out a paper packet. \"Here. Seeds. For the yard. The dirt is good, if you water it. It takes time, though. Days.\"";
-        },
-        choices: [
-          { 
-            label: "Take the seeds", next: "ivy", free: true, tag: null, 
-            requiresFlag: "notHasSeedsYet", setFlag: "hasSeeds", clearFlag: "notHasSeedsYet",
-            onAction: function() { writeJournal("Ivy gave me a packet of seeds for the yard."); }
-          },
-          { label: "Go back", next: "ivy", free: true, tag: null }
-        ]
-      },
-      ivy_photo: {
-        text: "You show Ivy the photograph. She stops breathing for a moment. \"That's S.,\" she says quietly. \"I wondered where he went. He stood by that tree for hours. Then one day, he just walked past the wall and didn't come back.\" She hands the photo back.",
-        choices: [{ 
-          label: "Go back", next: "ivy", free: true, tag: null,
-          onAction: function() { writeJournal("Ivy told me the figure in the photo is S. He left and never came back."); }
-        }]
-      },
-      ivy_cure: {
-        text: "Ivy nods. She goes to the fireplace and mixes some dried leaves and dark powder into a cup. \"Drink this. It tastes like the bottom of a well, but it will clear your chest.\"",
-        choices: [{ label: "Drink the tea", next: "room", free: true, tag: null, clearFlag: "isSick", onAction: function() { writeJournal("Ivy cured my cold with a bitter tea."); } }]
-      },
-      ivy_bird: {
-        text: "\"The bird?\" Ivy laughs. It's a dry sound. \"It's been here longer than I have. It doesn't want bread. It wants attention. But the bread doesn't hurt.\"",
-        choices: [{ label: "Go back", next: "ivy", free: true, tag: null }]
-      },
-      ivy_cart: {
-        text: "\"The man with the cart keeps what people leave behind. He doesn't steal. He just... waits. Don't give him anything you want back.\"",
-        choices: [{ label: "Go back", next: "ivy", free: true, tag: null }]
-      },
-      ivy_stones: {
-        text: "\"One for every year I've been here,\" Ivy says. \"Or every year I've been waiting. I forget which.\" She touches one. \"They don't get heavier. They just get older.\"",
-        choices: [{ label: "Go back", next: "ivy", free: true, tag: null }]
-      },
-      ivy_room: {
-        text: "\"That picture was of the last person who had your room. They left it behind. People leave things behind here. That's the whole point of the place.\"",
-        choices: [{ label: "Go back", next: "ivy", free: true, tag: null }]
-      },
-      ivy_house: {
-        text: "A single chair by a cold fireplace. On the mantelpiece, a row of smooth grey stones. There are twelve of them. The room smells like old smoke and rain.",
-        choices: [
-          { label: "Take one of the stones", next: "ivy_house_take", free: false, requiresFlag: "metIvy" },
-          { label: "Go back", next: "ivy", free: true, tag: null }
-        ]
-      },
-      ivy_house_take: {
-        text: "You put a smooth grey stone in your pocket. It is heavier than it looks. When you look back, Ivy is watching you. She doesn't stop you.",
-        choices: [{ label: "Go back", next: "ivy", free: true, tag: null, setFlag: "stoleStone", onAction: function() { writeJournal("I stole a grey stone from Ivy's mantelpiece. She watched me do it."); } }]
-      },
-      morning: {
-        getText: function() {
-          if (state.flags.isSick) {
-            state.sickDays++;
-            if (state.sickDays >= 5) {
-              state.flags.isSick = false;
-              state.sickDays = 0;
-              state.day += 5; 
-              state.actionsLeft = 3;
-              state.sceneId = "new_day";
-              writeJournal("I was sick for five days. I lost time.");
-              return "You were sick for five days. When you finally wake up, the sickness is gone, but you have lost almost a week. The room is dusty. The bread on the step is hard as stone. Time moved without you.";
-            }
-            return "While you were asleep: you cough through the night. You feel weak. You have 2 actions today.";
-          }
-          
-          let t = "While you were asleep: bread outside your door. ";
-          if (state.flags.stoleStone) t = "While you were asleep: the step outside your door is bare. No bread today. The dust has settled.";
-          else if (state.daysAway > 1) t = "While you were away: bread outside your door. It is cold now. You were gone " + state.daysAway + " days. The dust has settled on everything you haven't touched.";
-          
-          if (state.weather === "rain") t += " Rain is hitting the window.";
-          if (state.weather === "fog") t += " The window is completely white with fog.";
-          if (state.weather === "clear") t += " The sun is shining through the glass.";
-          
-          if (state.dailyEvent === "storm") {
-            t += "\n\nA storm is raging outside. The wind is tearing at the roof. You feel exhausted. You only have 2 actions today.";
-            state.actionsLeft = 2;
-          }
-          if (state.dailyEvent === "gift") {
-            t += "\n\nSomeone left a small bundle of dried flowers on the step.";
-          }
-          if (state.dailyEvent === "silent_bird") {
-            t += "\n\nThe morning is unusually quiet. You don't hear the bird.";
-          }
-          
-          // NEW: The Garden Morning Report
-          if (state.flags.gardenPlanted && !state.flags.gardenDead) {
-            if (state.flags.gardenGrowth >= 3) t += "\n\nThrough the window, you can see the pale blue flower has bloomed.";
-            else t += "\n\nThrough the window, you can see your plant is still growing.";
-          }
-          
-          t += "\n\nIt is " + getSeason() + ".";
-          
-          return t;
-        },
-        choices: [
-          { label: "Eat it", next: "new_day", free: true, tag: null },
-          { label: "Save it", next: "new_day", free: true, tag: null, setFlag: "hasBread" },
-          { label: "Go and thank her", next: "ivy", free: true, tag: null }
-        ]
-      },
-      new_day: {
-        text: "The light is different. You are awake.",
-        choices: [{ label: "Get up", next: "room", free: true, tag: null }]
-      }
-    };
-
-    function show() {
-      const scene = scenes[state.sceneId];
-
-      document.getElementById("actions").textContent = "Day " + state.day + " — Actions left: " + state.actionsLeft;
-      document.getElementById("text").textContent = scene.getText ? scene.getText() : scene.text;
-
-      const box = document.getElementById("choices");
-      box.innerHTML = ""; 
-
-      if (state.sceneId === "new_day") {
-        state.actionsLeft = state.flags.isSick ? 2 : 3;
-        state.daysAway = 0; 
-        document.getElementById("actions").textContent = "Day " + state.day + " — Actions left: " + state.actionsLeft;
-        rollWeather(); 
-        rollDailyEvent(); 
-      }
-
-      if (state.actionsLeft <= 0 && state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "dream" && state.sceneId !== "porch" && state.sceneId !== "porch_sit" && state.sceneId !== "night_wake" && state.sceneId !== "night_window" && state.sceneId !== "night_yard" && state.sceneId !== "night_figure" && state.sceneId !== "night_tree") {
-        const sleepBtn = document.createElement("button");
-        sleepBtn.className = "choice";
-        sleepBtn.innerHTML = "Sleep <span class='tag'>rest</span>";
-        sleepBtn.onclick = sleep; 
-        box.appendChild(sleepBtn);
-        return; 
-      }
-
-      scene.choices.forEach(function (choice) {
-        if (choice.requiresFlag && !state.flags[choice.requiresFlag]) return;
-        if (choice.requiresWeather && state.weather !== choice.requiresWeather) return;
-        if (choice.requiresFlag === "notSickYet" && state.flags.isSick) return;
-        if (choice.requiresFlag === "notMusicBoxYet" && state.flags.hasMusicBox) return;
-        if (choice.requiresFlag === "notHasSeedsYet" && (state.flags.hasSeeds || state.flags.gardenPlanted || state.flags.gardenDead)) return;
-        if (choice.requiresDay && state.day < choice.requiresDay) return;
-        
-        if (choice.requiresAllFlags) {
-          let hasAll = true;
-          choice.requiresAllFlags.forEach(function(f) {
-            if (!state.flags[f]) hasAll = false;
-          });
-          if (!hasAll) return;
-        }
-
-        const button = document.createElement("button");
-        button.className = "choice";
-        
-        let tagHtml = "";
-        if (choice.tag !== null) {
-          let tagText = choice.free ? "look" : "do";
-          if (choice.tag) tagText = choice.tag; 
-          tagHtml = " <span class='tag'>" + tagText + "</span>";
-        }
-        
-        button.innerHTML = choice.label + tagHtml;
-        
-        button.onclick = function () { 
-          if (!choice.free) state.actionsLeft--;
-          if (choice.setFlag) state.flags[choice.setFlag] = true; 
-          if (choice.clearFlag) state.flags[choice.clearFlag] = false;
-          
-          if (choice.onAction) {
-            choice.onAction();
-          }
-          
-          state.sceneId = choice.next; 
-          save(); 
-          show(); 
-        };
-        box.appendChild(button);
-      });
-
-      if (state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "dream" && state.sceneId !== "porch" && state.sceneId !== "porch_sit" && state.sceneId !== "night_wake" && state.sceneId !== "night_window" && state.sceneId !== "night_yard" && state.sceneId !== "night_figure" && state.sceneId !== "night_tree") {
-        const sleepBtn = document.createElement("button");
-        sleepBtn.className = "choice";
-        sleepBtn.innerHTML = "Sleep early <span class='tag'>rest</span>";
-        sleepBtn.onclick = sleep; 
-        box.appendChild(sleepBtn);
-      }
-    }
-  </script>
+  if (canSleep) sleepButton("Sleep early");
+}
+</script>
 </body>
 </html>
