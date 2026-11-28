@@ -23,8 +23,9 @@ button.choice:hover{border-color:var(--dim)}
 #text.fade{animation:fadein 1.2s ease}
 #fx{position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:-1;opacity:0;transition:opacity 2s}
 body.fog #fx{opacity:1;background:radial-gradient(ellipse at 30% 40%,rgba(255,255,255,.07),transparent 60%),radial-gradient(ellipse at 75% 70%,rgba(255,255,255,.06),transparent 55%);background-size:160% 160%;animation:drift 50s ease-in-out infinite alternate}
-body.rain #fx{opacity:0}
+body.rain #fx{opacity:.09;background:repeating-linear-gradient(100deg,#bcd2f0 0 1px,transparent 1px 13px);animation:rain 2.4s linear infinite}
 @keyframes drift{from{background-position:0 0}to{background-position:100% 60%}}
+@keyframes rain{to{background-position:-26px 260px}}
 @media (prefers-reduced-motion:reduce){#text.fade,body.fog #fx,body.rain #fx{animation:none}}
 </style>
 </head>
