@@ -131,8 +131,8 @@
           { label: "Look closely at the pin", next: "room_pin", free: true, tag: "look" },
           { label: "Look at the clean paint", next: "paint", free: true, tag: "look" },
           { label: "Look under the mattress", next: "mattress", free: true, tag: "look" },
-          // NEW: The Bookshelf
           { label: "Look at the bookshelf", next: "bookshelf", free: true, tag: "look" },
+          { label: "Sleep on the bed frame", next: "dream", free: false, tag: "sleep" },
           { label: "Open the drawer", next: "drawer_open", free: false, requiresFlag: "hasKey" },
           { label: "Open the window", next: "window", free: false },
           { label: "Go see Ivy", next: "ivy", free: false },
@@ -140,7 +140,28 @@
           { label: "Walk out past the wall", next: "leave", free: false }
         ]
       },
-      // NEW: Bookshelf Scene
+      // NEW: THE DREAM ENGINE
+      dream: {
+        getText: function() {
+          let t = "You close your eyes on the wooden frame. The room drops away. You are standing in the yard, but it is summer, and the tree is perfectly straight. ";
+          
+          if (state.flags.stoleStone) {
+            t += "\n\nYour pocket is heavy. You pull out the stone. It is ticking like a watch. You open your hand and it is a small grey bird. It flies away.";
+          } else if (state.flags.openedDrawer) {
+            t += "\n\nSomeone is standing beside the tree. They are wearing your coat. You try to walk toward them, but the mud pulls at your feet. They turn. They have no face.";
+          } else if (state.flags.birdFed) {
+            t += "\n\nThe bird lands on your shoulder. It whispers a word into your ear. You immediately forget what it said, but you know it was your name.";
+          } else {
+            t += "\n\nThere is a door in the middle of the yard, standing by itself. You open it. There is only a brick wall behind it.";
+          }
+          
+          t += "\n\nThe dream starts to fray at the edges. It is time to wake up.";
+          return t;
+        },
+        choices: [
+          { label: "Wake up", next: "morning", free: true, tag: null }
+        ]
+      },
       bookshelf: {
         text: "A crooked wooden shelf is nailed to the wall. There is only one book on it. The cover is blank and made of thick, dark leather.",
         choices: [
@@ -148,7 +169,6 @@
           { label: "Go back", next: "room", free: true, tag: null }
         ]
       },
-      // NEW: The Book Pages
       book_read_1: {
         text: "Page 1. The handwriting is neat.\n\n\"I arrived today. The woman with the lamp says the room is mine. I don't believe her. But I am tired. I will sleep.\"",
         choices: [{ label: "Turn the page", next: "book_read_2", free: true, tag: "read" }]
@@ -220,11 +240,9 @@
       founder_wall: {
         getText: function() {
           let t = "A low stone wall runs along the edge of the yard. Names are carved into it. Some are deep. Some are barely there.\n\n";
-          
           founders.forEach(function(name) {
             t += "— " + name + "\n";
           });
-          
           t += "\nThe stone is cold, but the names feel warm.";
           return t;
         },
@@ -250,7 +268,6 @@
       yard_bird: {
         getText: function() {
           let t = "A small brown bird sits on a low branch of the leaning tree. It's watching you.";
-          
           if (state.flags.hasBread && !state.flags.birdFed) {
             t += " It keeps looking at the bread in your hand.";
           }
@@ -439,7 +456,7 @@
         document.getElementById("actions").textContent = "Day " + state.day + " — Actions left: 3";
       }
 
-      if (state.actionsLeft <= 0 && state.sceneId !== "new_day" && state.sceneId !== "morning") {
+      if (state.actionsLeft <= 0 && state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "dream") {
         const sleepBtn = document.createElement("button");
         sleepBtn.innerHTML = "Sleep <span class='tag'>rest</span>";
         sleepBtn.onclick = function() {
@@ -486,7 +503,7 @@
         box.appendChild(button);
       });
 
-      if (state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "walking") {
+      if (state.sceneId !== "new_day" && state.sceneId !== "morning" && state.sceneId !== "walking" && state.sceneId !== "dream") {
         const sleepBtn = document.createElement("button");
         sleepBtn.innerHTML = "Sleep early <span class='tag'>rest</span>";
         sleepBtn.onclick = function() { 
