@@ -48,7 +48,7 @@ const founders = ["Daniel Botchway", "S.", "The one who fed the bird"];
 const START_FLAGS = { notSickYet: true, notMusicBoxYet: true, notHasSeedsYet: true, notBookYet: true };
 function freshState() {
   return { day: 1, actionsLeft: 3, lastPlayedAt: Date.now(), sceneId: "room", flags: Object.assign({}, START_FLAGS),
-    daysAway: 0, weather: "clear", dailyEvent: "none", sickDays: 0, dayOver: false, history: [], myTraces: [], foundNote: "" };
+    daysAway: 0, weather: "clear", dailyEvent: "none", sickDays: 0, dayOver: false, history: [], myTraces: [], foundNote: "", inherited: [] };
 }
 let state = freshState();
 
@@ -165,6 +165,12 @@ function traceText(place) {
   (state.myTraces || []).filter(function (x) { return x.place === place; }).slice(-2).forEach(function (x) {
     t += "\n\nYou left " + TRACE_OBJS[x.obj] + " here on Day " + x.day + ".";
   });
+  let shown = 0;
+  (state.inherited || []).forEach(function (L) {
+    L.t.forEach(function (x) {
+      if (x.p === place && shown < 2) { shown++; t += "\n\nA previous resident left " + TRACE_OBJS[x.o] + " here, on their Day " + x.d + "."; }
+    });
+  });
   return t;
 }
 function leaveTrace(obj) {
@@ -244,6 +250,57 @@ const WHISPERS = [
   "Nothing happened last night. You are almost certain."
 ];
 function whisper() { return WHISPERS[((worldDay() % 28) + 28) % 28]; }
+// Legacy: a finished player can leave their story with the Cart Man as a "slip of paper" (a short code).
+// Someone else can show the Cart Man that slip and inherit the journal. Only fixed phrases are ever shown.
+const LEG_FLAGS = ["birdFed", "stoleStone", "coatGiven", "ywDone", "jhDone", "gardenBloomed", "carvedName", "knowsS", "compassWall"];
+const LEG_LINES = ["They fed the little brown bird.", "They took a grey stone from Ivy's mantelpiece.", "They gave their coat to the man with the cart.", "They went into the yellow book and came back.", "They went into the foggy book and came back.", "Their plant bloomed, pale blue.", "They carved their name into the tree.", "They learned who S. was.", "Their compass pointed at the wall."];
+const END_NAMES = ["The Keeper", "The Stayer", "The Kept", "The Follower"];
+const TRACE_KEYS = Object.keys(TRACE_OBJS), PLACE_KEYS = Object.keys(TRACE_PLACES);
+function makeLegacy() {
+  const f = state.flags;
+  const bits = LEG_FLAGS.map(function (k) { return k === "gardenBloomed" ? ((f.gardenGrowth || 0) >= 3 && !f.gardenDead ? "1" : "0") : (f[k] ? "1" : "0"); }).join("");
+  const t = (state.myTraces || []).slice(-5).map(function (x) { return [PLACE_KEYS.indexOf(x.place), TRACE_KEYS.indexOf(x.obj), x.day]; });
+  return "SW1-" + btoa(JSON.stringify({ d: state.day, e: typeof f.endingId === "number" ? f.endingId : -1, f: bits, t: t }));
+}
+function parseLegacy(code) {
+  try {
+    code = String(code).trim();
+    if (code.indexOf("SW1-") !== 0) return null;
+    const o = JSON.parse(atob(code.slice(4)));
+    const num = function (v) { return Math.max(1, Math.min(999, parseInt(v, 10) || 1)); };
+    return {
+      d: num(o.d),
+      e: [0, 1, 2, 3].indexOf(o.e) > -1 ? o.e : -1,
+      f: (typeof o.f === "string" ? o.f : "").slice(0, LEG_FLAGS.length).split("").map(function (c) { return c === "1"; }),
+      t: (Array.isArray(o.t) ? o.t : []).filter(Array.isArray).slice(0, 5).map(function (x) { return { p: PLACE_KEYS[x[0]], o: TRACE_KEYS[x[1]], d: num(x[2]) }; }).filter(function (x) { return x.p && x.o; })
+    };
+  } catch (err) { return null; }
+}
+function legacyText(L) {
+  const parts = ["This journal belonged to someone who stayed in Somewhere for " + L.d + " days."];
+  L.f.forEach(function (on, i) { if (on && LEG_LINES[i]) parts.push(LEG_LINES[i]); });
+  L.t.slice(0, 3).forEach(function (x) { parts.push("They left " + TRACE_OBJS[x.o] + " " + TRACE_PLACES[x.p] + " on Day " + x.d + "."); });
+  parts.push(L.e > -1 ? "In the end: " + END_NAMES[L.e] + "." : "The last pages are blank.");
+  return parts.join("\n");
+}
+function copyLegacy() {
+  const c = makeLegacy();
+  if (navigator.clipboard) navigator.clipboard.writeText(c).then(function () { alert("Copied. Send it to someone who might need it."); }, function () { prompt("Copy this slip of paper:", c); });
+  else prompt("Copy this slip of paper:", c);
+}
+function importLegacy() {
+  const code = prompt("Paste the slip of paper:");
+  if (!code) { state.flags.legacyResult = "none"; return; }
+  const L = parseLegacy(code);
+  if (!L) { state.flags.legacyResult = "bad"; return; }
+  state.inherited = state.inherited || [];
+  const sig = JSON.stringify(L);
+  if (state.inherited.some(function (x) { return JSON.stringify(x) === sig; })) { state.flags.legacyResult = "dup"; return; }
+  state.inherited.push(L);
+  if (state.inherited.length > 5) state.inherited.shift();
+  state.flags.hasInherited = true; state.flags.legacyResult = "ok";
+  writeJournal("The man with the cart gave me a stranger's journal to read.");
+}
 function copyCard() {
   const mine = state.history.filter(function (e) { return e.indexOf("Day " + state.day + ":") === 0; }).pop();
   const ev = state.dailyEvent !== "none" ? ", " + state.dailyEvent.replace("_", " ") : "";
@@ -584,6 +641,9 @@ const scenes = {
       C("Ask him what he's selling", "cart_talk", true, "talk"),
       C("Ask about the coat in the cart", "cart_coat", true, "talk"),
       C("Show him the photograph", "cart_photo", true, "talk", { requiresFlag: "openedDrawer" }),
+      C("Leave your story with him", "cart_leave", true, "talk", { requiresFlag: "endingSeen" }),
+      C("Show him a stranger's slip of paper", "cart_received", true, "talk", { onAction: importLegacy }),
+      C("Read the journals he keeps", "legacy_read", true, "read", { requiresFlag: "hasInherited" }),
       C("Offer him your coat", "cart_coat_give", false, "do", { requiresDay: 8, hideIfFlag: "coatGiven" }),
       C("Climb into the back of the cart", "cart_inside", false, "do"),
       C("Look closely at the cart", "cart_look", true, "look"),
@@ -730,14 +790,14 @@ const scenes = {
       if ((f.gardenGrowth || 0) >= 3 && !f.gardenDead) return "You stay. In the yard, the pale blue flower has bloomed, and the tree leans a little less than yesterday. Ivy's lamp is lit. The bird is on your shoulder before you reach the door.\n\nSomeone has to keep this place. It turns out you want to.\n\nENDING: The Keeper";
       return "You stay. The room is still yours. The tree still leans, the wall still keeps its names, and Ivy's lamp burns a little longer each night.\n\nSomeone has to stay. Somewhere will remember you.\n\nENDING: The Stayer";
     },
-    choices: [C("Return to the room", "room", true, null, Object.assign({ setFlag: "endingSeen" }, J("I chose to stay in Somewhere.")))]
+    choices: [C("Return to the room", "room", true, null, Object.assign({ setFlag: "endingSeen" }, { onAction: function () { const f = state.flags; f.endingId = ((f.gardenGrowth || 0) >= 3 && !f.gardenDead) ? 0 : 1; writeJournal("I chose to stay in Somewhere."); } }))]
   },
   ending_leave: {
     getText: function () {
       if (state.flags.coatGiven) return "You walk through. The Cart Man is waiting on the other side, your coat folded over his arm. \"I kept it safe,\" he says. \"That is all I do.\" The door closes behind you, and you understand that you are now the thing someone left behind.\n\nENDING: The Kept";
       return "You walk through. Summer. A straight tree. S. is standing beside it, wearing a coat just like yours. He doesn't turn around at first. \"You took your time,\" he says. \"Keep walking. I'll show you.\"\n\nENDING: The Follower";
     },
-    choices: [C("Keep walking", "room", true, null, Object.assign({ setFlag: "endingSeen" }, J("I went through the door in the wall.")))]
+    choices: [C("Keep walking", "room", true, null, Object.assign({ setFlag: "endingSeen" }, { onAction: function () { state.flags.endingId = state.flags.coatGiven ? 2 : 3; writeJournal("I went through the door in the wall."); } }))]
   },
   ending_brick: { text: "You step through the door. Brick, close enough to touch. Whatever S. found, it isn't waiting for you yet. The door closes. You will need something that points the way.", choices: [C("Go back", "room", true, null)] },
   yw_1: {
@@ -794,6 +854,24 @@ const scenes = {
       f.jhDone = true; f.jhMark = f.jhOpen ? "hyde" : "knock"; f.jhDay = state.day;
       writeJournal(f.jhOpen ? "I came back out of the foggy book. I do not remember what I did while I was inside." : "I closed the foggy book. Something knocked once, politely, and is waiting.");
     } })]
+  },
+  cart_leave: {
+    getText: function () { return "He listens without writing anything down. When you are done, he hands you a folded slip of paper.\n\n\"Give it to someone who needs it,\" he says. \"I only keep things safe if someone else carries them on.\"\n\n" + makeLegacy(); },
+    choices: [C("Copy the slip of paper", "cart_leave", true, null, { onAction: copyLegacy }), back("yard_cart")]
+  },
+  cart_received: {
+    getText: function () {
+      const r = state.flags.legacyResult;
+      if (r === "ok") return "He unfolds the slip slowly. \"Someone left this,\" he says. \"Now it is yours to read.\" He hands you a worn journal that wasn't in the cart before.";
+      if (r === "bad") return "He turns the paper over. \"This isn't one of mine,\" he says, and gives it back.";
+      if (r === "dup") return "He smiles. \"I already keep this one.\"";
+      return "You change your mind. He doesn't ask.";
+    },
+    choices: [back("yard_cart")]
+  },
+  legacy_read: {
+    getText: function () { return (state.inherited || []).slice(-3).reverse().map(legacyText).join("\n\n— — —\n\n") || "The journals are blank."; },
+    choices: [back("yard_cart")]
   },
   new_day: { text: "The light is different. You are awake.", choices: [C("Get up", "room", true, null)] },
   day_end: {
