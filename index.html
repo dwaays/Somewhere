@@ -258,7 +258,7 @@ const back = (n) => C("Go back", n, true, null);
 const J = (t) => ({ onAction: function () { writeJournal(t); } });
 // Book-world progress: marks the stage, remembers which day it happened, writes the journal
 const TR = (place) => C("Leave a trace here", "trace_menu", false, "trace", { hideIfToday: "traceDay", onAction: function () { state.tracePlace = place; } });
-const Y = (flags, j) => ({ onAction: function () { flags.forEach(function (k) { state.flags[k] = true; }); state.flags.ywDay = state.day; writeJournal(j); } });
+const Y = (flags, j, dayKey) => ({ onAction: function () { flags.forEach(function (k) { state.flags[k] = true; }); state.flags[dayKey || "ywDay"] = state.day; writeJournal(j); } });
 
 const scenes = {
   room: {
@@ -273,6 +273,8 @@ const scenes = {
       if (f.hasMusicBox) t += "\n\nA small wooden music box sits on the windowsill.";
       if (f.ywMark === "traced") t += "\n\nA faint yellow pattern has begun to creep across the wall behind the bed frame. It was not there before.";
       if (f.ywMark === "peeled") t += "\n\nA long strip of yellow paper has curled off the wall, though your wall was never papered.";
+      if (f.jhMark === "hyde") t += "\n\nYour journal has a line in handwriting that is almost yours, but leans the wrong way.";
+      if (f.jhMark === "knock") t += "\n\nSomeone knocked twice on the door in the night. When you open it, the step is empty and slightly wet.";
       if (state.day >= 5 && !f.note2) t += "\n\nA folded paper lies on the floor, just inside the door.";
       if (state.day >= 30 && !f.endingSeen) t += "\n\nSomething is different about the stone wall today. You can feel it from here.";
       if (f.isSick) t += "\n\nYour chest hurts. Every breath is a shallow rasp. You need to rest or find a cure.";
@@ -451,6 +453,9 @@ const scenes = {
       let t = "The ruined library is half-collapsed. The roof is gone, and the rain has rotted most of the shelves. But a few books are still dry, sitting on a stone table.";
       if (f.ywS1 && !f.ywDone && f.ywDay === state.day) t += "\n\nThe yellow book is warm in your hands. It won't open again until tomorrow.";
       if (f.ywDone) t += "\n\nThe yellow book lies closed on the table. A little of its color has stayed on your fingers.";
+      if (f.ywDone && !f.jhS1) t += "\n\nBeneath it, you notice a second book you hadn't seen before. Its cover is the color of fog.";
+      if (f.jhS1 && !f.jhDone && f.jhDay === state.day) t += "\n\nThe foggy book is cold in your hands. It won't open again until tomorrow.";
+      if (f.jhDone) t += "\n\nThe foggy book lies closed. You would rather not open it again.";
       return t;
     },
     choices: [
@@ -460,6 +465,9 @@ const scenes = {
       C("Step into 'The Yellow Wallpaper'", "yw_1", false, "enter a book", { hideIfFlag: "ywS1" }),
       C("Go back into the yellow nursery", "yw_2", false, "enter a book", { requiresFlag: "ywS1", hideIfFlag: "ywS2", dayAfter: "ywDay" }),
       C("Go back into the yellow nursery", "yw_3", false, "enter a book", { requiresFlag: "ywS2", hideIfFlag: "ywDone", dayAfter: "ywDay" }),
+      C("Step into 'Strange Case of Dr Jekyll and Mr Hyde'", "jh_1", false, "enter a book", { requiresFlag: "ywDone", hideIfFlag: "jhS1" }),
+      C("Go back into the foggy street", "jh_2", false, "enter a book", { requiresFlag: "jhS1", hideIfFlag: "jhS2", dayAfter: "jhDay" }),
+      C("Go back into the foggy street", "jh_3", false, "enter a book", { requiresFlag: "jhS2", hideIfFlag: "jhDone", dayAfter: "jhDay" }),
       C("Take 'Frankenstein' back to your room", "library", false, undefined, { requiresFlag: "notBookYet", setFlag: "hasBook", clearFlag: "notBookYet", onAction: function () { writeJournal("I borrowed Frankenstein from the ruined library."); } }),
       C("Go back to the yard", "yard", true, null)
     ]
@@ -730,6 +738,31 @@ const scenes = {
       C("Never mind", function () { return state.tracePlace; }, true, null)
     ]
   },
+  jh_1: {
+    text: "The page opens and you are standing in a London street thick with fog. A respectable house has a second door on the back street, blistered and unpainted, like a face that has stopped caring. A voice from inside your own mouth says, \"I would rather not ask who goes in.\"",
+    choices: [
+      C("Knock on the blistered door", "library", true, null, Y(["jhS1", "jhKnock"], "I went into the foggy book. I knocked on a door that wasn't mine.", "jhDay")),
+      C("Wait in the fog and watch", "library", true, null, Y(["jhS1", "jhWatch"], "I went into the foggy book. I stood in the fog and watched a door.", "jhDay"))
+    ]
+  },
+  jh_2: {
+    text: "The same street, but later. Inside the house is a laboratory with a locked cabinet and a bottle that is the wrong color for any medicine. In the margin of your own journal, back in your pocket, a line has appeared in handwriting that isn't yours: \"He is only the part of you that gets tired of waiting.\"",
+    choices: [
+      C("Open the cabinet", "library", true, null, Y(["jhS2", "jhOpen"], "I went back into the foggy book. I opened the cabinet.", "jhDay")),
+      C("Leave it locked", "library", true, null, Y(["jhS2", "jhLock"], "I went back into the foggy book. I left the cabinet locked.", "jhDay"))
+    ]
+  },
+  jh_3: {
+    getText: function () {
+      if (state.flags.jhOpen) return "You drink. The room tilts, and for a moment someone else uses your hands. They do something small and unkind, and they enjoy it. When you come back, you cannot say what it was. Only that the door is open, and the fog is on the inside now.";
+      return "You walk out and leave the cabinet locked. Behind you, something knocks on the inside of it, politely, once. Then it waits. It is very patient. It knows where you live now.";
+    },
+    choices: [C("Close the book", "library", true, null, { onAction: function () {
+      const f = state.flags;
+      f.jhDone = true; f.jhMark = f.jhOpen ? "hyde" : "knock"; f.jhDay = state.day;
+      writeJournal(f.jhOpen ? "I came back out of the foggy book. I do not remember what I did while I was inside." : "I closed the foggy book. Something knocked once, politely, and is waiting.");
+    } })]
+  },
   new_day: { text: "The light is different. You are awake.", choices: [C("Get up", "room", true, null)] },
   day_end: {
     getText: function () {
@@ -747,7 +780,7 @@ const scenes = {
   }
 };
 
-const NO_SLEEP = ["new_day", "morning", "dream", "porch", "porch_sit", "day_end", "yw_1", "yw_2", "yw_3", "trace_menu", "ending_gate", "ending_stay", "ending_leave", "ending_brick"];
+const NO_SLEEP = ["new_day", "morning", "dream", "porch", "porch_sit", "day_end", "yw_1", "yw_2", "yw_3", "jh_1", "jh_2", "jh_3", "trace_menu", "ending_gate", "ending_stay", "ending_leave", "ending_brick"];
 
 function show() {
   if (state.dayOver && !state.sceneId.startsWith("night_")) state.sceneId = "day_end";
