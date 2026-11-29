@@ -4,6 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Somewhere</title>
+<meta name="description" content="A quiet text game. Three actions a day. It remembers.">
+<meta name="theme-color" content="#1a1a1a">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Somewhere">
+<meta property="og:description" content="A quiet text game. Three actions a day. It remembers.">
+<meta property="og:url" content="https://dwaays.github.io/Somewhere/">
+<meta name="twitter:card" content="summary">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Somewhere">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
 body{transition:background 2s;background:#1a1a1a;color:#e8e4dc;font-family:Georgia,serif;max-width:600px;margin:0 auto;padding:40px 24px;line-height:1.8;font-size:18px}
 #actions{color:#6a6a6a;font-size:14px;font-style:italic;margin-bottom:20px}
@@ -32,6 +42,7 @@ button.choice:hover{border-color:#8a8a8a}
 </div>
 <div id="support" style="display:none">
   <a href="https://myhappr.com/somewheregame" target="_blank">Become a Founder</a>
+  <a id="fb" href="#" target="_blank" style="display:none">Tell me what you think</a>
   <a href="javascript:void(0)" id="snd" onclick="toggleSound()">Sound: off</a>
   <a href="javascript:void(0)" onclick="exportSave()">Export</a>
   <a href="javascript:void(0)" onclick="importSave()">Import</a>
@@ -44,6 +55,8 @@ button.choice:hover{border-color:#8a8a8a}
 </div>
 
 <script>
+// Paste a link to a feedback form here (Google Forms, Tally...). The "Tell me what you think" link stays hidden until you do.
+const FEEDBACK_URL = "";
 const founders = ["Daniel Botchway", "S.", "The one who fed the bird"];
 const START_FLAGS = { notSickYet: true, notMusicBoxYet: true, notHasSeedsYet: true, notBookYet: true };
 function freshState() {
@@ -65,11 +78,13 @@ function beginGame() {
   document.getElementById("game-ui").style.display = "block";
   document.getElementById("support").style.display = "block";
   if (new URLSearchParams(location.search).get("dev") === "1") document.getElementById("dev").style.display = "block";
+  if (FEEDBACK_URL) { const fb = document.getElementById("fb"); fb.href = FEEDBACK_URL; fb.style.display = "inline"; }
   load(); rollWeather(); rollDailyEvent(); checkTime(); show();
   setInterval(function () { if (checkTime()) show(); }, 60000);
 }
 function resetGame() {
-  if (confirm("Erase your memory of this place? You will start again at Day 1.")) {
+  const sure = prompt("This erases your whole story and starts again at Day 1.\nTip: tap Export first if you want a copy.\n\nType ERASE to confirm.");
+  if (sure && sure.trim().toUpperCase() === "ERASE") {
     localStorage.removeItem("somewhere_save");
     state = freshState(); save(); location.reload();
   }
