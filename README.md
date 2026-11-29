@@ -1,0 +1,56 @@
+# Somewhere
+
+A quiet text game. Three actions a day. It remembers.
+
+**Play:** https://dwaays.github.io/Somewhere/
+
+You wake in a room that isn't yours. Something about it, and about the people nearby, doesn't add up. You get three actions a day, so you come back tomorrow, and the world remembers what you did.
+
+## How it works
+
+- The whole game is **one file**: `index.html`. No server, no build step, no accounts.
+- Progress is saved in the player's browser (`localStorage`). Players can **Export** and **Import** a save code.
+- Weather, season, daily events and the daily whisper come from the calendar date, so every player sees the same day.
+- Players can leave their story with the Cart Man as a short code ("slip of paper") for someone else to read. Codes hold only fixed choices, never typed text.
+
+## Keeping it alive
+
+If you are reading this because the original author is no longer around: the game is meant to keep going. Fork it, keep it free, and add to it in the same spirit.
+
+1. **Hosting.** Copy `index.html` to any static host (GitHub Pages, Netlify, itch.io). It needs nothing else.
+2. **Never break saves.** Do not rename scene ids or flag names. Only add new ones. New save fields go into `freshState()` with a default, so old saves still load.
+3. **Test quickly.** Add `?dev=1` to the link for "Skip to tomorrow", "Jump to day..." and "Refill actions".
+4. **Shared things use the date, not `Math.random()`.** Use `dayRand()` so all players see the same thing.
+5. **Never show typed text from other players.** Everything shown from a slip is built from fixed phrases in `LEG_LINES` and the trace lists.
+
+### Adding a scene
+
+```js
+my_scene: {
+  text: "What the player reads.",
+  choices: [
+    C("Do something", "next_scene", false, "do"),   // false = costs one action
+    C("Look closer", "my_scene_2", true, "look"),   // true = free
+    back("room")
+  ]
+},
+```
+
+Use `getText: function () { ... }` instead of `text:` when the words depend on what the player has done. Unlock things with `requiresDay`, `requiresFlag`, `hideIfFlag`, `dayAfter`. For repeat visits that should read differently, add lines to `VARIANTS`.
+
+## Principles
+
+- Quiet and a little uneasy. Mystery over spectacle.
+- Never punish a player for being away. No pay-to-win. Any future cosmetics are cosmetic only.
+- Add things only if they make the world make more sense, not just more noise.
+
+## Credits and licence
+
+- Written by Dwaays.
+- Short passages from public-domain works (Mary Shelley, Charlotte Perkins Gilman, Edgar Allan Poe) appear in the ruined library. The Jekyll and Hyde and Yellow Wallpaper book-worlds are original scenes inspired by those books.
+- **Licence: not yet chosen.** Pick one before sharing the code widely (MIT is a common default for code) and add a `LICENSE` file.
+
+## Maintainers
+
+- Dwaays (creator)
+- *Add a co-maintainer here: name and contact.*
