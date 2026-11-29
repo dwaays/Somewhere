@@ -23,6 +23,11 @@ If you are reading this because the original author is no longer around: the gam
 4. **Shared things use the date, not `Math.random()`.** Use `dayRand()` so all players see the same thing.
 5. **Never show typed text from other players.** Everything shown from a slip is built from fixed phrases in `LEG_LINES` and the trace lists.
 
+### Adding a keepsake or a door
+
+- **Keepsake:** add a line to `KEEPSAKES` and the flags that mean "the player has it" to `KEEP_RULES`. It then shows on the shelf and in the "Kept: N of M" count automatically.
+- **Door:** add a room choice with `requiresDay` and a `teaser`, then write the scenes behind it. The hall (Day 7) and attic (Day 14) are examples. A good next door: Day 21.
+
 ### Adding a scene
 
 ```js
