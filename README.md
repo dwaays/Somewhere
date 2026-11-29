@@ -36,7 +36,7 @@ my_scene: {
 },
 ```
 
-Use `getText: function () { ... }` instead of `text:` when the words depend on what the player has done. Unlock things with `requiresDay`, `requiresFlag`, `hideIfFlag`, `dayAfter`. For repeat visits that should read differently, add lines to `VARIANTS`.
+Use `getText: function () { ... }` instead of `text:` when the words depend on what the player has done. Unlock things with `requiresDay`, `requiresFlag`, `hideIfFlag`, `dayAfter`. Add `teaser: "..."` next to `requiresDay` to show a dim, untappable line in the story's own words until the day arrives. For repeat visits that should read differently, add lines to `VARIANTS`.
 
 ## Principles
 
