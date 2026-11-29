@@ -48,7 +48,7 @@ const founders = ["Daniel Botchway", "S.", "The one who fed the bird"];
 const START_FLAGS = { notSickYet: true, notMusicBoxYet: true, notHasSeedsYet: true, notBookYet: true };
 function freshState() {
   return { day: 1, actionsLeft: 3, lastPlayedAt: Date.now(), sceneId: "room", flags: Object.assign({}, START_FLAGS),
-    daysAway: 0, weather: "clear", dailyEvent: "none", sickDays: 0, dayOver: false, history: [], myTraces: [], foundNote: "", inherited: [] };
+    daysAway: 0, weather: "clear", dailyEvent: "none", sickDays: 0, dayOver: false, history: [], myTraces: [], foundNote: "", inherited: [], seen: {} };
 }
 let state = freshState();
 
@@ -892,6 +892,11 @@ const scenes = {
 
 const NO_SLEEP = ["new_day", "morning", "dream", "porch", "porch_sit", "day_end", "yw_1", "yw_2", "yw_3", "jh_1", "jh_2", "jh_3", "trace_menu", "ending_gate", "ending_stay", "ending_leave", "ending_brick"];
 
+// Choice display: long lists fold into one button, and newly unlocked choices get a small "new" mark
+const GROUPS = { look: "Look around", talk: "Talk", read: "Read" };
+const NEW_HTML = " <span class='tag' style='color:#c9b27a'>new</span>";
+const openGroups = {};
+
 function show() {
   if (state.dayOver && !state.sceneId.startsWith("night_")) state.sceneId = "day_end";
   const scene = scenes[state.sceneId];
@@ -919,6 +924,10 @@ function show() {
 
   const out = state.actionsLeft <= 0;
 
+  const here = state.sceneId;
+  const prevSeen = state.seen && state.seen[here];
+  const items = [];
+
   scene.choices.forEach(function (choice) {
     const f = state.flags;
     if (choice.requiresFlag && !f[choice.requiresFlag]) return;
@@ -930,14 +939,18 @@ function show() {
     if (choice.requiresDay && state.day < choice.requiresDay) return;
     if (choice.requiresAllFlags && !choice.requiresAllFlags.every(function (x) { return f[x]; })) return;
 
+    const isNew = !!prevSeen && prevSeen.indexOf(choice.label) < 0;
     const button = document.createElement("button");
     button.className = "choice";
     let tagHtml = "";
     if (choice.tag !== null) {
       tagHtml = " <span class='tag'>" + (choice.tag || (choice.free ? "look" : "do")) + "</span>";
     }
-    button.innerHTML = choice.label + tagHtml;
+    button.innerHTML = choice.label + tagHtml + (isNew ? NEW_HTML : "");
     button.onclick = function () {
+      state.seen = state.seen || {};
+      const sl = state.seen[here] = state.seen[here] || [];
+      if (sl.indexOf(choice.label) < 0) sl.push(choice.label);
       if (!choice.free) state.actionsLeft--;
       if (choice.setFlag) state.flags[choice.setFlag] = true;
       if (choice.clearFlag) state.flags[choice.clearFlag] = false;
@@ -945,7 +958,33 @@ function show() {
       state.sceneId = typeof choice.next === "function" ? choice.next() : choice.next;
       save(); show();
     };
-    box.appendChild(button);
+    items.push({ choice: choice, button: button, isNew: isNew });
+  });
+
+  // first visit to a scene: everything on screen counts as seen, so only later unlocks get a "new" mark
+  if (!prevSeen) { state.seen = state.seen || {}; state.seen[here] = items.map(function (it) { return it.choice.label; }); }
+
+  // four or more free choices of one kind fold into a single button
+  const counts = {}, folded = {};
+  items.forEach(function (it) {
+    const g = it.choice.free && GROUPS[it.choice.tag] ? it.choice.tag : null;
+    it.group = g;
+    if (g) counts[g] = (counts[g] || 0) + 1;
+  });
+  items.forEach(function (it) {
+    if (it.group && counts[it.group] >= 4) { it.folded = true; (folded[it.group] = folded[it.group] || []).push(it); }
+  });
+
+  items.forEach(function (it) { if (!it.folded) box.appendChild(it.button); });
+  Object.keys(folded).forEach(function (g) {
+    const key = here + "|" + g, list = folded[g], isOpen = !!openGroups[key];
+    const t = document.createElement("button");
+    t.className = "choice";
+    t.innerHTML = GROUPS[g] + " <span class='tag'>" + (isOpen ? "hide" : list.length) + "</span>" +
+      (!isOpen && list.some(function (it) { return it.isNew; }) ? NEW_HTML : "");
+    t.onclick = function () { openGroups[key] = !openGroups[key]; show(); };
+    box.appendChild(t);
+    if (isOpen) list.forEach(function (it) { box.appendChild(it.button); });
   });
 
   if (canSleep) sleepButton(out ? "Sleep" : "Sleep early");
