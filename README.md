@@ -40,6 +40,8 @@ Use `getText: function () { ... }` instead of `text:` when the words depend on w
 
 ## Principles
 
+- Moving between places is free. Only things that change the world cost an action.
+- Show only what matters now: hide choices until they are relevant, fold long lists, and show at most one locked teaser per scene.
 - Quiet and a little uneasy. Mystery over spectacle.
 - Never punish a player for being away. No pay-to-win. Any future cosmetics are cosmetic only.
 - Add things only if they make the world make more sense, not just more noise.
