@@ -212,11 +212,43 @@ function soundUpdate() {
   }
   lastSoundScene = state.sceneId;
 }
+// Daily whisper: one small strange line per day, the same for every player
+const WHISPERS = [
+  "The pin on the wall is slightly crooked today. You are almost sure you didn't touch it.",
+  "Somewhere below the floor, something is counting.",
+  "The window has a thumbprint on the outside.",
+  "A moth is sleeping on the ceiling. It doesn't move all day.",
+  "Your shadow reaches the door a moment before you do.",
+  "The air smells of rain that hasn't happened yet.",
+  "Someone has swept the step. You didn't.",
+  "The square of bright paint looks a little dimmer than yesterday.",
+  "Far off, a door closes. There is only one door here.",
+  "The bed frame creaks, though no one is on it.",
+  "A single grey feather lies on the floor. It was not there last night.",
+  "The light comes in low today, as if the sun is listening.",
+  "You find your own footprints in the dust, pointing the wrong way.",
+  "The tree outside leans a little further toward the window.",
+  "Somewhere, a kettle is boiling. There is no kettle.",
+  "Today the quiet has a texture, like cloth.",
+  "A clock ticks twice, then thinks better of it.",
+  "The floorboard is exactly as you left it. That is the strange part.",
+  "The wall feels warm today, the way a hand feels.",
+  "Ivy's lamp is on, though it is not yet evening.",
+  "The bird is singing only one note.",
+  "You wake with a name on the tip of your tongue. It isn't yours.",
+  "Dust has gathered on the sill in the shape of a hand.",
+  "Something small has been rearranged. You can't tell what.",
+  "The fog sits outside the window like a patient guest.",
+  "You can hear the well from here, which you shouldn't.",
+  "The room feels larger today. Or you feel smaller.",
+  "Nothing happened last night. You are almost certain."
+];
+function whisper() { return WHISPERS[((worldDay() % 28) + 28) % 28]; }
 function copyCard() {
   const mine = state.history.filter(function (e) { return e.indexOf("Day " + state.day + ":") === 0; }).pop();
   const ev = state.dailyEvent !== "none" ? ", " + state.dailyEvent.replace("_", " ") : "";
   const txt = "SOMEWHERE — Day " + state.day + "\n" + getSeason() + ", " + state.weather + ev + "\n" +
-    (mine ? mine.replace(/^Day \d+: /, "") : "A quiet day.") + "\nhttps://dwaays.github.io/Somewhere/";
+    (mine ? mine.replace(/^Day \d+: /, "") : whisper()) + "\nhttps://dwaays.github.io/Somewhere/";
   if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(function () {});
 }
 function getSeason() {
@@ -670,7 +702,7 @@ const scenes = {
       if (state.dailyEvent === "silent_bird") t += "\n\nThe morning is unusually quiet. You don't hear the bird.";
       if (f.gardenPlanted && !f.gardenDead) t += (f.gardenGrowth || 0) >= 3 ? "\n\nThrough the window, you can see the pale blue flower has bloomed." : "\n\nThrough the window, you can see your plant is still growing.";
       if (state.foundNote) t += "\n\n" + state.foundNote;
-      return t + "\n\nIt is " + getSeason() + ".";
+      return t + "\n\nIt is " + getSeason() + ".\n\n" + whisper();
     },
     choices: [
       C("Eat it", "new_day", true, null, { clearFlag: "lostTime" }),
