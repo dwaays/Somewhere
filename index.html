@@ -17,7 +17,7 @@
 <style>
 body{transition:background 2s;background:#1a1a1a;color:#e8e4dc;font-family:Georgia,serif;max-width:600px;margin:0 auto;padding:40px 24px;line-height:1.8;font-size:var(--fs,18px)}
 #actions{color:#8c8c8c;font-size:14px;font-style:italic;margin-bottom:20px}
-#text{margin-bottom:40px;white-space:pre-wrap;animation:fade 1.1s ease}
+#text{margin-bottom:40px;white-space:pre-wrap;text-wrap:pretty;animation:fade 1.1s ease}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){#text{animation:none}}
 button.choice{display:block;width:100%;text-align:left;background:none;border:1px solid #3a3a3a;color:#e8e4dc;font-family:inherit;font-size:calc(var(--fs,18px) - 2px);padding:14px 16px;margin-bottom:10px;border-radius:4px;cursor:pointer}
@@ -66,7 +66,7 @@ const founders = ["Daniel Botchway", "S.", "The one who fed the bird"];
 const START_FLAGS = { notSickYet: true, notMusicBoxYet: true, notHasSeedsYet: true, notBookYet: true };
 function freshState() {
   return { day: 1, actionsLeft: 3, lastPlayedAt: Date.now(), sceneId: "room", flags: Object.assign({}, START_FLAGS),
-    daysAway: 0, weather: "clear", dailyEvent: "none", sickDays: 0, dayOver: false, history: [], myTraces: [], foundNote: "", inherited: [], seen: {} };
+    daysAway: 0, weather: "clear", dailyEvent: "none", sickDays: 0, dayOver: false, history: [], myTraces: [], foundNote: "", inherited: [], seen: {}, visits: {} };
 }
 let state = freshState();
 
@@ -344,6 +344,27 @@ function timeLine() {
   if (h >= 17 && h < 20) return "The light is going amber, then grey.";
   return "It is night. Everything is darker than it should be.";
 }
+// Variety: places and people answer differently when you come back to them
+const VARIANTS = {
+  room_pin: ["You touch the pin again. It is warmer than before, or your hand is colder.", "The pin hasn't moved. You find yourself checking anyway."],
+  paint: ["The edges of the clean square are softer than you remembered, like a photograph left in the sun.", "You press your palm flat against the paint. It is the only thing here that feels like it remembers."],
+  music_box: ["The melody is slower this time, as if it is tired too.", "The tune stops one note early. You wait for the last note anyway."],
+  ivy_bird: ["Ivy shrugs. \"Ask it yourself. It's better company than I am.\"", "\"Feed it or don't,\" Ivy says. \"It has been waiting longer than either of us.\""],
+  ivy_cart: ["\"Still thinking about him?\" Ivy says. \"Everyone does, eventually.\"", "She says nothing about the man with the cart this time. Her silence says plenty."],
+  ivy_stones: ["Ivy counts the stones under her breath. She stops at the number she always stops at.", "\"Don't count them,\" Ivy says. \"They never come out the same twice.\""],
+  ivy_room: ["\"You keep asking about the room,\" Ivy says. \"As if the answer might change.\"", "Ivy only says, \"Rooms are patient. People aren't.\""],
+  cart_look: ["The cart looks different today, but when you try to say how, you can't.", "Something in the pile has moved. Or you are standing somewhere else."],
+  cart_talk: ["\"Still not selling,\" the man says. \"Still keeping.\"", "He tilts his head. \"You ask me the same thing every time. I like that.\""],
+  well_look: ["The pale circle of water is smaller than you remember.", "For a moment, something looks back from the water. Then it is only the sky."]
+};
+const BREAD = [
+  "While you were asleep: bread outside your door.",
+  "Bread on the step again, still a little warm.",
+  "Someone left bread by the door before you woke.",
+  "The bread on the step is wrapped in a scrap of cloth today.",
+  "There is bread outside your door. There always is."
+];
+const IVY_GREET = ["Still here, then?", "Back again.", "The kettle's on. It's always on.", "You walk like someone who has stopped counting.", "Sit, if you like. Or don't."];
 function copyCard() {
   const mine = state.history.filter(function (e) { return e.indexOf("Day " + state.day + ":") === 0; }).pop();
   const ev = state.dailyEvent !== "none" ? ", " + state.dailyEvent.replace("_", " ") : "";
@@ -417,6 +438,7 @@ const scenes = {
       C("Look at the clean paint", "paint", true, "look"),
       C("Look under the mattress", "mattress", true, "look"),
       C("Look at the bookshelf", "bookshelf", true, "look"),
+      C("Look at the scratches on the windowsill", "scratches", true, "look", { requiresDay: 2 }),
       C("Lift the loose floorboard", "floorboard", true, "look"),
       C("Read the book you borrowed", "borrowed_book", true, "read", { requiresFlag: "hasBook" }),
       C("Wind the music box", "music_box", true, "listen", { requiresFlag: "hasMusicBox" }),
@@ -546,6 +568,7 @@ const scenes = {
       C("Look at the bird", "yard_bird", true, "look"),
       C("Look at the stone wall", "founder_wall", true, "look"),
       C("Look at the patch of dirt", "garden", true, "look"),
+      C("Look at the ground by the wall", "footprints", true, "look", { requiresDay: 3 }),
       C("Follow the grey hare", "hare_secret", false, undefined, { requiresAllFlags: ["birdFed", "stoleStone"] }),
       C("Go to the ruined library", "library", false),
       C("Pick up the feather", "yard", false, undefined, { setFlag: "foundFeather", onAction: function () { writeJournal("I found a feather stuck in the bark of the leaning tree."); } }),
@@ -747,7 +770,7 @@ const scenes = {
       else if (f.droppedStone) t = "Ivy is at her table. She doesn't look up. \"You dropped the stone in the well. I felt it.\"";
       else if (f.stoleStone) t = "Ivy is at her table. She doesn't look up. \"You took a day. I hope you needed it.\"";
       else {
-        t = "Ivy is at her table. She doesn't look up. \"Still here, then?\"";
+        t = "Ivy is at her table. She doesn't look up. \"" + IVY_GREET[state.day % IVY_GREET.length] + "\"";
         if (s === "Winter") t += " The room is very cold. She is wrapped in a heavy blanket.";
         if (s === "Summer") t += " Her window is open. You can hear the insects outside.";
         if (state.day > 25) t = "Ivy is at her table. She looks up when you walk in. \"You've been here a long time now. Longer than most.\"";
@@ -761,6 +784,7 @@ const scenes = {
       C("Ask her for medicine", "ivy_cure", true, "talk", { requiresFlag: "isSick" }),
       C("Ask for something to plant", "ivy_seeds", true, "talk", { requiresFlag: "metIvy" }),
       C("Show her the photograph", "ivy_photo", true, "talk", { requiresFlag: "openedDrawer" }),
+      C("Ask her what day it is", "ivy_day", true, "talk", { requiresFlag: "metIvy", requiresDay: 4 }),
       C("Ask about S.", "ivy_s", true, "talk", { requiresFlag: "metIvy", requiresDay: 12, hideIfFlag: "knowsS" }),
       C("Ask about the bird", "ivy_bird", true, "talk"),
       C("Ask about the man with the cart", "ivy_cart", true, "talk"),
@@ -794,7 +818,7 @@ const scenes = {
       const f = state.flags;
       if (f.lostTime) return "You were sick for five days. When you finally wake up, the sickness is gone, but you have lost almost a week. The room is dusty. The bread on the step is hard as stone. Time moved without you.";
       if (f.isSick) return "While you were asleep: you cough through the night. You feel weak. You have 2 actions today.";
-      let t = "While you were asleep: bread outside your door.";
+      let t = BREAD[state.day % BREAD.length];
       if (f.stoleStone) t = "While you were asleep: the step outside your door is bare. No bread today. The dust has settled.";
       else if (state.daysAway > 1) t = "While you were away: bread outside your door. It is cold now. You were gone " + state.daysAway + " days. The dust has settled on everything you haven't touched.";
       if (state.weather === "rain") t += " Rain is hitting the window.";
@@ -810,7 +834,7 @@ const scenes = {
     choices: [
       C("Eat it", "new_day", true, null, { clearFlag: "lostTime" }),
       C("Save it", "new_day", true, null, { setFlag: "hasBread", clearFlag: "lostTime" }),
-      C("Go and thank her", "ivy", true, null, { clearFlag: "lostTime" })
+      C("Go and thank her", "ivy", true, null, { clearFlag: "lostTime", rareAfter: "metIvy" })
     ]
   },
   note2: { text: "A folded paper, slid under the door. The handwriting is S.'s.\n\n\"If the tree glows at night, do not touch it. It will tell you your name. That is how it keeps you. — S.\"", choices: [C("Keep the note", "room", true, null, Object.assign({ setFlag: "note2" }, J("A second note from S. was under my door. It warned me about the tree."))), C("Leave it", "room", true, null)] },
@@ -916,6 +940,9 @@ const scenes = {
     getText: function () { return (state.inherited || []).slice(-3).reverse().map(legacyText).join("\n\n— — —\n\n") || "The journals are blank."; },
     choices: [back("yard_cart")]
   },
+  scratches: { text: "Under the sill, someone has scratched tally marks into the wood, five at a time, a line through each group. You count them without meaning to. Twenty-seven. Then the scratches stop, in the middle of a group, as if the pencil, or the person, ran out.", choices: [back("room")] },
+  footprints: { text: "Beside the stone wall, the mud holds a line of footprints, deep at the heel the way people walk when they are leaving. They go right up to the wall. They don't come back.", choices: [back("yard")] },
+  ivy_day: { text: "\"What day is it?\" you ask. Ivy tells you a number. It isn't the one you have been counting. \"Days are slippery here,\" she says. \"Keep your own.\"", choices: [back("ivy")] },
   new_day: { text: "The light is different. You are awake.", choices: [C("Get up", "room", true, null)] },
   day_end: {
     getText: function () {
@@ -946,6 +973,8 @@ function show() {
   document.getElementById("actions").textContent =
     state.sceneId === "day_end" ? "Day " + state.day : "Day " + state.day + " — Actions left: " + state.actionsLeft + (state.day <= 2 ? "  ·  \"look\" is free, \"do\" costs one action" : "");
   let txt = scene.getText ? scene.getText() : scene.text;
+  const vn = (state.visits && state.visits[state.sceneId]) || 0;
+  if (vn >= 2 && VARIANTS[state.sceneId]) txt = VARIANTS[state.sceneId][(vn - 2) % VARIANTS[state.sceneId].length];
   if (TIME_SCENES[state.sceneId]) txt += "\n\n" + timeLine();
   if (TRACE_IDX[state.sceneId]) txt += traceText(state.sceneId);
   if (state.sceneId !== "morning") state.foundNote = "";
@@ -978,6 +1007,7 @@ function show() {
     if (choice.hideIfFlag && f[choice.hideIfFlag]) return;
     if (choice.hideIfToday && f[choice.hideIfToday] === state.day) return;
     if (choice.dayAfter && !(f[choice.dayAfter] < state.day)) return;
+    if (choice.rareAfter && f[choice.rareAfter] && state.day % 3 !== 0) return;
     if (out && !choice.free) return;
     if (choice.requiresWeather && state.weather !== choice.requiresWeather) return;
     if (choice.requiresDay && state.day < choice.requiresDay) return;
@@ -1000,6 +1030,7 @@ function show() {
       if (choice.clearFlag) state.flags[choice.clearFlag] = false;
       if (choice.onAction) choice.onAction();
       state.sceneId = typeof choice.next === "function" ? choice.next() : choice.next;
+      state.visits = state.visits || {}; state.visits[state.sceneId] = (state.visits[state.sceneId] || 0) + 1;
       save(); show();
     };
     items.push({ choice: choice, button: button, isNew: isNew });
