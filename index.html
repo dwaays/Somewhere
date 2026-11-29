@@ -15,20 +15,22 @@
 <meta name="apple-mobile-web-app-title" content="Somewhere">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
-body{transition:background 2s;background:#1a1a1a;color:#e8e4dc;font-family:Georgia,serif;max-width:600px;margin:0 auto;padding:40px 24px;line-height:1.8;font-size:18px}
-#actions{color:#6a6a6a;font-size:14px;font-style:italic;margin-bottom:20px}
+body{transition:background 2s;background:#1a1a1a;color:#e8e4dc;font-family:Georgia,serif;max-width:600px;margin:0 auto;padding:40px 24px;line-height:1.8;font-size:var(--fs,18px)}
+#actions{color:#8c8c8c;font-size:14px;font-style:italic;margin-bottom:20px}
 #text{margin-bottom:40px;white-space:pre-wrap;animation:fade 1.1s ease}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){#text{animation:none}}
-button.choice{display:block;width:100%;text-align:left;background:none;border:1px solid #3a3a3a;color:#e8e4dc;font-family:inherit;font-size:16px;padding:14px 16px;margin-bottom:10px;border-radius:4px;cursor:pointer}
+button.choice{display:block;width:100%;text-align:left;background:none;border:1px solid #3a3a3a;color:#e8e4dc;font-family:inherit;font-size:calc(var(--fs,18px) - 2px);padding:14px 16px;margin-bottom:10px;border-radius:4px;cursor:pointer}
 button.choice:hover{border-color:#8a8a8a}
-.tag{color:#6a6a6a;font-size:13px;font-style:italic}
+.tag{color:#8c8c8c;font-size:13px;font-style:italic}
 #support{margin-top:60px;text-align:center;font-size:13px}
-#support a{color:#6a6a6a;text-decoration:none;border-bottom:1px dotted #6a6a6a;margin:0 10px}
+#support a{color:#8c8c8c;text-decoration:none;border-bottom:1px dotted #8c8c8c;margin:0 10px}
 #start-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;height:60vh;text-align:center}
 #start-screen h1{font-size:32px;font-weight:normal;margin-bottom:10px;letter-spacing:2px}
-#start-screen p{color:#6a6a6a;font-style:italic;margin-bottom:40px}
+#start-screen p{color:#8c8c8c;font-style:italic;margin-bottom:40px}
 #start-screen button{text-align:center;width:200px}
+#start-screen a{color:#8c8c8c;font-size:14px;border-bottom:1px dotted #8c8c8c;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:2px solid #c9b27a;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -36,12 +38,15 @@ button.choice:hover{border-color:#8a8a8a}
   <h1>SOMEWHERE</h1>
   <p>A quiet text game.<br>Three actions a day.<br>It remembers.</p>
   <button class="choice" onclick="beginGame()">Begin</button>
+  <a href="javascript:void(0)" onclick="toggleHow()">How to play</a>
+  <p id="how" style="display:none;font-size:15px;max-width:360px;margin:20px 0 0">Tap an option to choose it. Options marked "look" are free. Options marked "do" cost one of your three actions for the day. When they run out, rest, and come back tomorrow. The story remembers what you did.</p>
 </div>
 <div id="game-ui" style="display:none">
-  <p id="actions"></p><p id="text"></p><div id="choices"></div>
+  <p id="actions"></p><p id="text" aria-live="polite"></p><div id="choices"></div>
 </div>
 <div id="support" style="display:none">
   <a href="https://myhappr.com/somewheregame" target="_blank">Become a Founder</a>
+  <a href="javascript:void(0)" onclick="cycleTextSize()">Text size</a>
   <a id="fb" href="#" target="_blank" style="display:none">Tell me what you think</a>
   <a href="javascript:void(0)" id="snd" onclick="toggleSound()">Sound: off</a>
   <a href="javascript:void(0)" onclick="exportSave()">Export</a>
@@ -198,9 +203,11 @@ function leaveTrace(obj) {
 }
 // Atmosphere: the page color follows the season and weather, very softly
 function applyAtmosphere() {
-  const c = { Spring: [26, 30, 27], Summer: [31, 28, 22], Autumn: [31, 25, 21], Winter: [21, 26, 33] }[getSeason()].slice();
+  let c = { Spring: [26, 30, 27], Summer: [31, 28, 22], Autumn: [31, 25, 21], Winter: [21, 26, 33] }[getSeason()].slice();
   if (state.weather === "fog") { c[0] += 10; c[1] += 10; c[2] += 10; }
   if (state.weather === "rain") { c[0] -= 3; c[2] += 6; }
+  const hr = new Date().getHours();
+  if (hr >= 20 || hr < 5) c = c.map(function (x) { return Math.round(x * 0.7); });
   document.body.style.background = "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
 }
 
@@ -315,6 +322,27 @@ function importLegacy() {
   if (state.inherited.length > 5) state.inherited.shift();
   state.flags.hasInherited = true; state.flags.legacyResult = "ok";
   writeJournal("The man with the cart gave me a stranger's journal to read.");
+}
+// Easy for anyone: adjustable text size (kept even if the story is erased)
+const TEXT_SIZES = [18, 21, 24];
+function textSizeIndex() { try { return parseInt(localStorage.getItem("somewhere_text"), 10) || 0; } catch (e) { return 0; } }
+function applyTextSize() { document.documentElement.style.setProperty("--fs", TEXT_SIZES[textSizeIndex() % TEXT_SIZES.length] + "px"); }
+function cycleTextSize() {
+  try { localStorage.setItem("somewhere_text", String((textSizeIndex() + 1) % TEXT_SIZES.length)); } catch (e) {}
+  applyTextSize();
+}
+function toggleHow() { const h = document.getElementById("how"); h.style.display = h.style.display === "none" ? "block" : "none"; }
+if (document.documentElement) applyTextSize();
+
+// Realism: the world follows the time on your device
+const TIME_SCENES = { room: 1, porch: 1, window: 1, yard: 1 };
+function timeLine() {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 8) return "The light is thin and grey, the way it is just before anyone is awake.";
+  if (h >= 8 && h < 12) return "It is morning. The light is low and pale.";
+  if (h >= 12 && h < 17) return "The afternoon is long and still.";
+  if (h >= 17 && h < 20) return "The light is going amber, then grey.";
+  return "It is night. Everything is darker than it should be.";
 }
 function copyCard() {
   const mine = state.history.filter(function (e) { return e.indexOf("Day " + state.day + ":") === 0; }).pop();
@@ -918,6 +946,7 @@ function show() {
   document.getElementById("actions").textContent =
     state.sceneId === "day_end" ? "Day " + state.day : "Day " + state.day + " — Actions left: " + state.actionsLeft + (state.day <= 2 ? "  ·  \"look\" is free, \"do\" costs one action" : "");
   let txt = scene.getText ? scene.getText() : scene.text;
+  if (TIME_SCENES[state.sceneId]) txt += "\n\n" + timeLine();
   if (TRACE_IDX[state.sceneId]) txt += traceText(state.sceneId);
   if (state.sceneId !== "morning") state.foundNote = "";
   const tx = document.getElementById("text");
