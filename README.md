@@ -28,6 +28,8 @@ If you are reading this because the original author is no longer around: the gam
 - **Keepsake:** add a line to `KEEPSAKES` and the flags that mean "the player has it" to `KEEP_RULES`. It then shows on the shelf and in the "Kept: N of M" count automatically.
 - **Door:** add a room choice with `requiresDay` and a `teaser`, then write the scenes behind it. The hall (Day 7) and attic (Day 14) are examples. A good next door: Day 21.
 
+A keepsake can also be shown in the room: add it to `OWN_RULES`, `SPOT_ITEMS`, `ITEM_NAMES` and `DISPLAY_TEXT`. Every book-world should leave a volume on the shelf (see `ywbook` and `jhbook`).
+
 ### Adding a scene
 
 ```js
@@ -44,6 +46,8 @@ my_scene: {
 Use `getText: function () { ... }` instead of `text:` when the words depend on what the player has done. Unlock things with `requiresDay`, `requiresFlag`, `hideIfFlag`, `dayAfter`. Add `teaser: "..."` next to `requiresDay` to show a dim, untappable line in the story's own words until the day arrives. For repeat visits that should read differently, add lines to `VARIANTS`.
 
 ## Principles
+
+Read `VISION.md` first. Its governing sentence decides what gets added and what gets cut.
 
 - Moving between places is free. Only things that change the world cost an action.
 - Show only what matters now: hide choices until they are relevant, fold long lists, and show at most one locked teaser per scene.
