@@ -336,6 +336,7 @@ if (document.documentElement) applyTextSize();
 
 // Realism: the world follows the time on your device
 const TIME_SCENES = { room: 1, porch: 1, window: 1, yard: 1 };
+function daylight() { const h = new Date().getHours(); return h >= 6 && h < 18; }
 function timeLine() {
   const h = new Date().getHours();
   if (h >= 5 && h < 8) return "The light is thin and grey, the way it is just before anyone is awake.";
@@ -386,6 +387,7 @@ function rollWeather() {
 function rollDailyEvent() {
   const ev = ["raven", "storm", "gift", "silent_bird", "none"];
   state.dailyEvent = ev[Math.floor(dayRand(2) * 5)];
+  if (state.dailyEvent === "storm") state.weather = "rain";
 }
 function writeJournal(t) {
   const e = "Day " + state.day + ": " + t;
@@ -424,6 +426,7 @@ const scenes = {
       t += f.hasStoneHidden ? " A loose floorboard sits slightly ajar." : " One of the floorboards looks loose.";
       if (f.hasBook) t += "\n\nYou have a book from the library.";
       if (f.hasMusicBox) t += "\n\nA small wooden music box sits on the windowsill.";
+      if (f.hasFlowers) t += "\n\nDried flowers lie on the windowsill, still smelling faintly of a field.";
       if (f.ywMark === "traced") t += "\n\nA faint yellow pattern has begun to creep across the wall behind the bed frame. It was not there before.";
       if (f.ywMark === "peeled") t += "\n\nA long strip of yellow paper has curled off the wall, though your wall was never papered.";
       if (f.jhMark === "hyde") t += "\n\nYour journal has a line in handwriting that is almost yours, but leans the wrong way.";
@@ -483,18 +486,19 @@ const scenes = {
       let t = "You sit on the wooden step outside the door. ";
       if (state.weather === "rain") t += "It is raining. The water runs off the roof and makes a soft sound in the mud. The tree leans in the wind.";
       else if (state.weather === "fog") t += "The fog is thick. You can't see the tree, or the well, or the wall. The world has been erased. You are just sitting in a white room.";
-      else t += "The sun is out. The mud is finally starting to dry. The tree casts a long, crooked shadow.";
+      else t += daylight() ? "The sun is out. The mud is finally starting to dry. The tree casts a long, crooked shadow." : "The sky is clear. The tree is a crooked black shape against the stars.";
       if (state.day > 30) t += " You've been sitting on this step for a long time.";
+      if (state.dailyEvent === "gift" && !state.flags.hasFlowers) t += " Someone has left a bundle of dried flowers on the step.";
       return t;
     },
-    choices: [C("Just sit for a while", "porch_sit", true, "rest"), TR("porch"), C("Go back inside", "room", true, null)]
+    choices: [C("Just sit for a while", "porch_sit", true, "rest"), C("Pick up the dried flowers", "porch_flowers", true, "take", { requiresEvent: "gift", hideIfFlag: "hasFlowers" }), TR("porch"), C("Go back inside", "room", true, null)]
   },
   porch_sit: {
     getText: function () {
       let t = "You sit. You don't think about anything in particular. The world feels very quiet. ";
       if (state.weather === "rain") t += "The rain keeps falling. It doesn't stop.";
       if (state.weather === "fog") t += "The fog doesn't move. It just waits.";
-      if (state.weather === "clear") t += "The sun is warm on your face.";
+      if (state.weather === "clear") t += daylight() ? "The sun is warm on your face." : "The night air is cool on your face.";
       return t;
     },
     choices: [C("Go back inside", "room", true, null)]
@@ -538,7 +542,7 @@ const scenes = {
       let t = "The window sticks, then gives. ";
       if (state.weather === "rain") t += "Rain hammers against the glass. Past it, the wall that shouldn't be there is dark and wet. Ivy's light is on.";
       else if (state.weather === "fog") t += "You can't see anything but white. The wall is gone. Ivy's light is a pale yellow smudge in the fog.";
-      else t += "Sunlight hits the mud. The wall that shouldn't be there casts a strange shadow. Ivy's light is off.";
+      else t += daylight() ? "Sunlight hits the mud. The wall that shouldn't be there casts a strange shadow. Ivy's light is off." : "Starlight lies on the mud. The wall that shouldn't be there is a darker dark. Ivy's light is on.";
       if (state.dailyEvent === "raven") t += "\n\nA large black raven sits on the windowsill. It is looking right at you.";
       return t;
     },
@@ -817,13 +821,13 @@ const scenes = {
     getText: function () {
       const f = state.flags;
       if (f.lostTime) return "You were sick for five days. When you finally wake up, the sickness is gone, but you have lost almost a week. The room is dusty. The bread on the step is hard as stone. Time moved without you.";
-      if (f.isSick) return "While you were asleep: you cough through the night. You feel weak. You have 2 actions today.";
+      if (f.isSick) return "While you were asleep: you cough through the night. You feel weak. " + (f.stoleStone ? "The step outside is bare." : "There is bread on the step, but you can hardly look at it.") + " You have 2 actions today.";
       let t = BREAD[state.day % BREAD.length];
       if (f.stoleStone) t = "While you were asleep: the step outside your door is bare. No bread today. The dust has settled.";
       else if (state.daysAway > 1) t = "While you were away: bread outside your door. It is cold now. You were gone " + state.daysAway + " days. The dust has settled on everything you haven't touched.";
       if (state.weather === "rain") t += " Rain is hitting the window.";
       if (state.weather === "fog") t += " The window is completely white with fog.";
-      if (state.weather === "clear") t += " The sun is shining through the glass.";
+      if (state.weather === "clear") t += daylight() ? " The sun is shining through the glass." : " Stars show through the glass.";
       if (state.dailyEvent === "storm") t += "\n\nA storm is raging outside. The wind is tearing at the roof. You feel exhausted. You only have 2 actions today.";
       if (state.dailyEvent === "gift") t += "\n\nSomeone left a small bundle of dried flowers on the step.";
       if (state.dailyEvent === "silent_bird") t += "\n\nThe morning is unusually quiet. You don't hear the bird.";
@@ -832,9 +836,12 @@ const scenes = {
       return t + "\n\nIt is " + getSeason() + ".\n\n" + whisper();
     },
     choices: [
-      C("Eat it", "new_day", true, null, { clearFlag: "lostTime" }),
-      C("Save it", "new_day", true, null, { setFlag: "hasBread", clearFlag: "lostTime" }),
-      C("Go and thank her", "ivy", true, null, { clearFlag: "lostTime", rareAfter: "metIvy" })
+      C("Eat it", "new_day", true, null, { clearFlag: "lostTime", hideIfFlag: "stoleStone" }),
+      C("Save it", "new_day", true, null, { setFlag: "hasBread", clearFlag: "lostTime", hideIfFlag: "stoleStone" }),
+      C("Get up", "new_day", true, null, { clearFlag: "lostTime", requiresFlag: "stoleStone" }),
+      C("Go and see who left it", "ivy", true, null, { clearFlag: "lostTime", hideIfFlag: "metIvy" }),
+      C("Go and thank her", "ivy", true, null, { clearFlag: "lostTime", requiresFlag: "metIvy", hideIfFlag: "stoleStone", rareAfter: "metIvy" }),
+      C("Go and see Ivy", "ivy", true, null, { clearFlag: "lostTime", requiresFlag: "stoleStone" })
     ]
   },
   note2: { text: "A folded paper, slid under the door. The handwriting is S.'s.\n\n\"If the tree glows at night, do not touch it. It will tell you your name. That is how it keeps you. — S.\"", choices: [C("Keep the note", "room", true, null, Object.assign({ setFlag: "note2" }, J("A second note from S. was under my door. It warned me about the tree."))), C("Leave it", "room", true, null)] },
@@ -943,6 +950,7 @@ const scenes = {
   scratches: { text: "Under the sill, someone has scratched tally marks into the wood, five at a time, a line through each group. You count them without meaning to. Twenty-seven. Then the scratches stop, in the middle of a group, as if the pencil, or the person, ran out.", choices: [back("room")] },
   footprints: { text: "Beside the stone wall, the mud holds a line of footprints, deep at the heel the way people walk when they are leaving. They go right up to the wall. They don't come back.", choices: [back("yard")] },
   ivy_day: { text: "\"What day is it?\" you ask. Ivy tells you a number. It isn't the one you have been counting. \"Days are slippery here,\" she says. \"Keep your own.\"", choices: [back("ivy")] },
+  porch_flowers: { text: "They smell like a field that doesn't exist here. You carry them inside and lay them on the windowsill.", choices: [C("Take them inside", "room", true, null, { setFlag: "hasFlowers" }), back("porch")] },
   new_day: { text: "The light is different. You are awake.", choices: [C("Get up", "room", true, null)] },
   day_end: {
     getText: function () {
@@ -1008,6 +1016,7 @@ function show() {
     if (choice.hideIfToday && f[choice.hideIfToday] === state.day) return;
     if (choice.dayAfter && !(f[choice.dayAfter] < state.day)) return;
     if (choice.rareAfter && f[choice.rareAfter] && state.day % 3 !== 0) return;
+    if (choice.requiresEvent && state.dailyEvent !== choice.requiresEvent) return;
     if (out && !choice.free) return;
     if (choice.requiresWeather && state.weather !== choice.requiresWeather) return;
     if (choice.requiresDay && state.day < choice.requiresDay) return;
