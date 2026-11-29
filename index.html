@@ -416,7 +416,8 @@ function endDay() {
 }
 function sleep() {
   endDay();
-  state.sceneId = Math.random() < 0.2 ? "night_wake" : "day_end";
+  const r = Math.random();
+  state.sceneId = r < 0.2 ? "night_wake" : r < 0.45 ? "dream" : "day_end";
   save(); show();
 }
 
@@ -460,12 +461,11 @@ const scenes = {
       C("Lift the loose floorboard", "floorboard", true, "look"),
       C("Read the book you borrowed", "borrowed_book", true, "read", { requiresFlag: "hasBook" }),
       C("Wind the music box", "music_box", true, "listen", { requiresFlag: "hasMusicBox" }),
-      C("Sleep on the bed frame", "dream", false, "sleep"),
       C("Open the drawer", "drawer_open", false, undefined, { requiresFlag: "hasKey" }),
-      C("Open the window", "window", false),
+      C("Open the window", "window", true, "look"),
       C("Sit on the porch", "porch", true, "look"),
-      C("Go see Ivy", "ivy", false),
-      C("Go out to the yard", "yard", false),
+      C("Go see Ivy", "ivy", true, null),
+      C("Go out to the yard", "yard", true, null),
       C("Read the note under the door", "note2", true, "read", { requiresDay: 5, hideIfFlag: "note2" }),
       C("Walk to the wall at the edge of the yard", "ending_gate", true, "do", { requiresDay: 30 })
     ]
@@ -528,7 +528,7 @@ const scenes = {
       else t += "\n\nThere is a door in the middle of the yard, standing by itself. You open it. There is only a brick wall behind it.";
       return t + "\n\nThe dream starts to fray at the edges. It is time to wake up.";
     },
-    choices: [C("Wake up", "day_end", true, null, { onAction: endDay })]
+    choices: [C("Wake up", "day_end", true, null)]
   },
   bookshelf: {
     text: "A crooked wooden shelf is nailed to the wall. There is a book from a previous resident, and a blank journal with your name on it.",
@@ -586,14 +586,14 @@ const scenes = {
       C("Look at the tree", "yard_tree", true, "look"),
       C("Look at the bird", "yard_bird", true, "look"),
       C("Look at the stone wall", "founder_wall", true, "look"),
-      C("Look at the patch of dirt", "garden", true, "look"),
+      C("Look at the patch of dirt", "garden", true, "look", { requiresAny: ["hasSeeds", "gardenPlanted", "gardenDead"] }),
       C("Look at the ground by the wall", "footprints", true, "look", { requiresDay: 3 }),
-      C("Follow the grey hare", "hare_secret", false, undefined, { requiresAllFlags: ["birdFed", "stoleStone"] }),
-      C("Go to the ruined library", "library", false, undefined, { requiresDay: 3, teaser: "A path leads away from the well toward something half-collapsed, but the mud is too deep today." }),
-      C("Pick up the feather", "yard", false, undefined, { setFlag: "foundFeather", onAction: function () { writeJournal("I found a feather stuck in the bark of the leaning tree."); } }),
-      C("Approach the man with the cart", "yard_cart", false, undefined, { requiresDay: 2, teaser: "Fresh wheel tracks end at the leaning tree, but no one is there yet." }),
+      C("Follow the grey hare", "hare_secret", true, null, { requiresAllFlags: ["birdFed", "stoleStone"] }),
+      C("Go to the ruined library", "library", true, null, { requiresDay: 3, teaser: "A path leads away from the well toward something half-collapsed, but the mud is too deep today." }),
+      C("Pick up the feather", "yard", false, undefined, { setFlag: "foundFeather", hideIfFlag: "featherTaken", onAction: function () { state.flags.featherTaken = true; writeJournal("I found a feather stuck in the bark of the leaning tree."); } }),
+      C("Approach the man with the cart", "yard_cart", true, null, { requiresDay: 2, teaser: "Fresh wheel tracks end at the leaning tree, but no one is there yet." }),
       C("Follow the compass", "compass_wall", false, "do", { requiresFlag: "hasCompass", requiresDay: 20, hideIfFlag: "compassWall" }),
-      C("Go to the old stone well", "well", false, undefined, { requiresDay: 2, teaser: "Something made of stone sits at the edge of the yard, hidden by tall weeds." }),
+      C("Go to the old stone well", "well", true, null, { requiresDay: 2, teaser: "Something made of stone sits at the edge of the yard, hidden by tall weeds." }),
       C("Stand in the rain", "catch_cold", false, undefined, { requiresFlag: "notSickYet", requiresWeather: "rain" }),
       C("Go back inside", "room", true, null)
     ]
@@ -995,7 +995,7 @@ const NEW_HTML = " <span class='tag' style='color:#c9b27a'>new</span>";
 const openGroups = {};
 
 function show() {
-  if (state.dayOver && !state.sceneId.startsWith("night_")) state.sceneId = "day_end";
+  if (state.dayOver && !state.sceneId.startsWith("night_") && state.sceneId !== "dream") state.sceneId = "day_end";
   const scene = scenes[state.sceneId];
   document.getElementById("actions").textContent =
     state.sceneId === "day_end" ? "Day " + state.day : "Day " + state.day + " — Actions left: " + state.actionsLeft + (state.day <= 2 ? "  ·  \"look\" is free, \"do\" costs one action" : "");
@@ -1048,6 +1048,7 @@ function show() {
       }
       return;
     }
+    if (choice.requiresAny && !choice.requiresAny.some(function (x) { return f[x]; })) return;
     if (choice.requiresAllFlags && !choice.requiresAllFlags.every(function (x) { return f[x]; })) return;
 
     const isNew = !!prevSeen && prevSeen.indexOf(choice.label) < 0;
@@ -1088,7 +1089,7 @@ function show() {
   });
 
   items.forEach(function (it) { if (!it.folded) box.appendChild(it.button); });
-  locked.forEach(function (b) { box.appendChild(b); });
+  locked.slice(0, 1).forEach(function (b) { box.appendChild(b); });
   Object.keys(folded).forEach(function (g) {
     const key = here + "|" + g, list = folded[g], isOpen = !!openGroups[key];
     const t = document.createElement("button");
@@ -1100,7 +1101,7 @@ function show() {
     if (isOpen) list.forEach(function (it) { box.appendChild(it.button); });
   });
 
-  if (canSleep) sleepButton(out ? "Sleep" : "Sleep early");
+  if (canSleep && (out || state.sceneId === "room")) sleepButton(out ? "Sleep" : "Sleep early");
 }
 </script>
 </body>
