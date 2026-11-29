@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Somewhere</title>
-<meta name="description" content="A quiet text game. Three actions a day. It remembers.">
+<meta name="description" content="A quiet text game. Three actions a day. It remembers. You wake in a room that isn't yours.">
 <meta name="theme-color" content="#1a1a1a">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Somewhere">
-<meta property="og:description" content="A quiet text game. Three actions a day. It remembers.">
+<meta property="og:description" content="A quiet text game. Three actions a day. It remembers. You wake in a room that isn't yours.">
 <meta property="og:url" content="https://dwaays.github.io/Somewhere/">
 <meta name="twitter:card" content="summary">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -36,7 +36,7 @@ a:focus-visible,button:focus-visible{outline:2px solid #c9b27a;outline-offset:2p
 <body>
 <div id="start-screen">
   <h1>SOMEWHERE</h1>
-  <p>A quiet text game.<br>Three actions a day.<br>It remembers.</p>
+  <p>A quiet text game.<br>Three actions a day.<br>It remembers.<br><br><span style="font-size:15px">You wake in a room that isn't yours.<br>Find out why.</span></p>
   <button class="choice" onclick="beginGame()">Begin</button>
   <a href="javascript:void(0)" onclick="toggleHow()">How to play</a>
   <p id="how" style="display:none;font-size:15px;max-width:360px;margin:20px 0 0">Tap an option to choose it. Options marked "look" are free. Options marked "do" cost one of your three actions for the day. When they run out, rest, and come back tomorrow. The story remembers what you did.</p>
@@ -66,7 +66,7 @@ const founders = ["Daniel Botchway", "S.", "The one who fed the bird"];
 const START_FLAGS = { notSickYet: true, notMusicBoxYet: true, notHasSeedsYet: true, notBookYet: true };
 function freshState() {
   return { day: 1, actionsLeft: 3, lastPlayedAt: Date.now(), sceneId: "room", flags: Object.assign({}, START_FLAGS),
-    daysAway: 0, weather: "clear", dailyEvent: "none", sickDays: 0, dayOver: false, history: [], myTraces: [], foundNote: "", inherited: [], seen: {}, visits: {} };
+    daysAway: 0, weather: "clear", dailyEvent: "none", sickDays: 0, dayOver: false, history: [], myTraces: [], foundNote: "", inherited: [], seen: {}, visits: {}, endings: [], cycle: 1, v: 1 };
 }
 let state = freshState();
 
@@ -299,7 +299,7 @@ function parseLegacy(code) {
   } catch (err) { return null; }
 }
 function legacyText(L) {
-  const parts = ["This journal belonged to someone who stayed in Somewhere for " + L.d + " days."];
+  const parts = [L.self ? "This journal is in your own handwriting. You stayed in Somewhere for " + L.d + " days." : "This journal belonged to someone who stayed in Somewhere for " + L.d + " days."];
   L.f.forEach(function (on, i) { if (on && LEG_LINES[i]) parts.push(LEG_LINES[i]); });
   L.t.slice(0, 3).forEach(function (x) { parts.push("They left " + TRACE_OBJS[x.o] + " " + TRACE_PLACES[x.p] + " on Day " + x.d + "."); });
   parts.push(L.e > -1 ? "In the end: " + END_NAMES[L.e] + "." : "The last pages are blank.");
@@ -366,6 +366,17 @@ const BREAD = [
   "There is bread outside your door. There always is."
 ];
 const IVY_GREET = ["Still here, then?", "Back again.", "The kettle's on. It's always on.", "You walk like someone who has stopped counting.", "Sit, if you like. Or don't."];
+// The loop: leaving through the door starts the next cycle. You wake in the same room, and your last self is a journal in the cart.
+function recordEnding(id) { state.endings = state.endings || []; if (state.endings.indexOf(id) < 0) state.endings.push(id); }
+function startNewCycle() {
+  const L = parseLegacy(makeLegacy());
+  if (L) L.self = true;
+  const keep = { inherited: (state.inherited || []).concat(L ? [L] : []).slice(-5), myTraces: state.myTraces || [], endings: state.endings || [], cycle: (state.cycle || 1) + 1, devOffset: state.devOffset };
+  state = Object.assign(freshState(), keep);
+  state.flags.hasInherited = true;
+  rollWeather(); rollDailyEvent();
+  save();
+}
 function copyCard() {
   const mine = state.history.filter(function (e) { return e.indexOf("Day " + state.day + ":") === 0; }).pop();
   const ev = state.dailyEvent !== "none" ? ", " + state.dailyEvent.replace("_", " ") : "";
@@ -433,6 +444,8 @@ const scenes = {
       if (f.jhMark === "knock") t += "\n\nSomeone knocked twice on the door in the night. When you open it, the step is empty and slightly wet.";
       if (state.day >= 5 && !f.note2) t += "\n\nA folded paper lies on the floor, just inside the door.";
       if (state.day >= 30 && !f.endingSeen) t += "\n\nSomething is different about the stone wall today. You can feel it from here.";
+      if (f.endingSeen && f.endingId === 0) t += "\n\nThe room has stopped feeling borrowed.";
+      if (f.endingSeen && f.endingId === 1) t += "\n\nThe room is quieter than before, the way a place is quiet when it has stopped waiting.";
       if (f.isSick) t += "\n\nYour chest hurts. Every breath is a shallow rasp. You need to rest or find a cure.";
       return t;
     },
@@ -452,7 +465,7 @@ const scenes = {
       C("Go see Ivy", "ivy", false),
       C("Go out to the yard", "yard", false),
       C("Read the note under the door", "note2", true, "read", { requiresDay: 5, hideIfFlag: "note2" }),
-      C("Walk to the wall at the edge of the yard", "ending_gate", true, "do", { requiresDay: 30, hideIfFlag: "endingSeen" })
+      C("Walk to the wall at the edge of the yard", "ending_gate", true, "do", { requiresDay: 30 })
     ]
   },
   music_box: { text: "You open the lid and turn the little brass key. A soft, haunting melody begins to play. It sounds like a lullaby, but the notes are slightly off. It makes you feel sleepy and sad at the same time.", choices: [C("Close the box", "room", true, null)] },
@@ -522,7 +535,7 @@ const scenes = {
   journal: {
     getText: function () {
       if (!state.history.length) return "You open the blank journal. The pages are empty. Your story here hasn't started yet.";
-      return "You open your journal. The pages are filled with your own handwriting.\n\n" + state.history.join("\n");
+      return "You open your journal. The pages are filled with your own handwriting.\n\n" + state.history.join("\n") + (state.endings && state.endings.length ? "\n\nEndings found: " + state.endings.length + " of 4" : "");
     },
     choices: [C("Close the journal", "bookshelf", true, null)]
   },
@@ -864,14 +877,14 @@ const scenes = {
       if ((f.gardenGrowth || 0) >= 3 && !f.gardenDead) return "You stay. In the yard, the pale blue flower has bloomed, and the tree leans a little less than yesterday. Ivy's lamp is lit. The bird is on your shoulder before you reach the door.\n\nSomeone has to keep this place. It turns out you want to.\n\nENDING: The Keeper";
       return "You stay. The room is still yours. The tree still leans, the wall still keeps its names, and Ivy's lamp burns a little longer each night.\n\nSomeone has to stay. Somewhere will remember you.\n\nENDING: The Stayer";
     },
-    choices: [C("Return to the room", "room", true, null, Object.assign({ setFlag: "endingSeen" }, { onAction: function () { const f = state.flags; f.endingId = ((f.gardenGrowth || 0) >= 3 && !f.gardenDead) ? 0 : 1; writeJournal("I chose to stay in Somewhere."); } }))]
+    choices: [C("Return to the room", "room", true, null, Object.assign({ setFlag: "endingSeen" }, { onAction: function () { const f = state.flags; f.endingId = ((f.gardenGrowth || 0) >= 3 && !f.gardenDead) ? 0 : 1; recordEnding(f.endingId); writeJournal("I chose to stay in Somewhere."); } }))]
   },
   ending_leave: {
     getText: function () {
       if (state.flags.coatGiven) return "You walk through. The Cart Man is waiting on the other side, your coat folded over his arm. \"I kept it safe,\" he says. \"That is all I do.\" The door closes behind you, and you understand that you are now the thing someone left behind.\n\nENDING: The Kept";
       return "You walk through. Summer. A straight tree. S. is standing beside it, wearing a coat just like yours. He doesn't turn around at first. \"You took your time,\" he says. \"Keep walking. I'll show you.\"\n\nENDING: The Follower";
     },
-    choices: [C("Keep walking", "room", true, null, Object.assign({ setFlag: "endingSeen" }, { onAction: function () { state.flags.endingId = state.flags.coatGiven ? 2 : 3; writeJournal("I went through the door in the wall."); } }))]
+    choices: [C("Keep walking", "ending_loop", true, null, Object.assign({ setFlag: "endingSeen" }, { onAction: function () { state.flags.endingId = state.flags.coatGiven ? 2 : 3; recordEnding(state.flags.endingId); writeJournal("I went through the door in the wall."); } }))]
   },
   ending_brick: { text: "You step through the door. Brick, close enough to touch. Whatever S. found, it isn't waiting for you yet. The door closes. You will need something that points the way.", choices: [C("Go back", "room", true, null)] },
   yw_1: {
@@ -951,6 +964,10 @@ const scenes = {
   footprints: { text: "Beside the stone wall, the mud holds a line of footprints, deep at the heel the way people walk when they are leaving. They go right up to the wall. They don't come back.", choices: [back("yard")] },
   ivy_day: { text: "\"What day is it?\" you ask. Ivy tells you a number. It isn't the one you have been counting. \"Days are slippery here,\" she says. \"Keep your own.\"", choices: [back("ivy")] },
   porch_flowers: { text: "They smell like a field that doesn't exist here. You carry them inside and lay them on the windowsill.", choices: [C("Take them inside", "room", true, null, { setFlag: "hasFlowers" }), back("porch")] },
+  ending_loop: {
+    text: "The door closes behind you. The light does not change. When you open your eyes, you are lying on a bed frame with no mattress, in a room with one window and a square of unfaded paint where a picture used to be.\n\nThere is a note beside you, in handwriting you know is yours.\n\n\"The room is yours now. Feed the bird.\"",
+    choices: [C("Get up", "room", true, null, { onAction: startNewCycle })]
+  },
   new_day: { text: "The light is different. You are awake.", choices: [C("Get up", "room", true, null)] },
   day_end: {
     getText: function () {
@@ -968,7 +985,7 @@ const scenes = {
   }
 };
 
-const NO_SLEEP = ["new_day", "morning", "dream", "porch", "porch_sit", "day_end", "yw_1", "yw_2", "yw_3", "jh_1", "jh_2", "jh_3", "trace_menu", "ending_gate", "ending_stay", "ending_leave", "ending_brick"];
+const NO_SLEEP = ["new_day", "morning", "dream", "porch", "porch_sit", "day_end", "yw_1", "yw_2", "yw_3", "jh_1", "jh_2", "jh_3", "trace_menu", "ending_gate", "ending_stay", "ending_leave", "ending_loop", "ending_brick"];
 
 // Choice display: long lists fold into one button, and newly unlocked choices get a small "new" mark
 const GROUPS = { look: "Look around", talk: "Talk", read: "Read" };
