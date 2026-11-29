@@ -68,7 +68,7 @@ const founders = ["Daniel Botchway", "S.", "The one who fed the bird"];
 const START_FLAGS = { notSickYet: true, notMusicBoxYet: true, notHasSeedsYet: true, notBookYet: true };
 function freshState() {
   return { day: 1, actionsLeft: 3, lastPlayedAt: Date.now(), sceneId: "room", flags: Object.assign({}, START_FLAGS),
-    daysAway: 0, weather: "clear", dailyEvent: "none", sickDays: 0, dayOver: false, history: [], myTraces: [], foundNote: "", inherited: [], seen: {}, visits: {}, endings: [], cycle: 1, v: 1, kept: [] };
+    daysAway: 0, weather: "clear", dailyEvent: "none", sickDays: 0, dayOver: false, history: [], myTraces: [], foundNote: "", inherited: [], seen: {}, visits: {}, endings: [], cycle: 1, v: 1, kept: [], display: {}, bare: {}, stowed: {} };
 }
 let state = freshState();
 
@@ -394,9 +394,11 @@ const KEEPSAKES = {
   note1: "A note from S. Four sentences, one of them a warning.",
   note2: "A second note from S. This one is about the tree.",
   hallkey: "A small brass key from the empty hook in the hall.",
-  map: "A folded map of the yard. On the back: \"The wall is not the edge.\""
+  map: "A folded map of the yard. On the back: \"The wall is not the edge.\"",
+  ywbook: "A yellow book. Its color has stayed on your fingers.",
+  jhbook: "A book the color of fog. You would rather not open it again."
 };
-const KEEP_RULES = { feather: ["foundFeather", "featherTaken"], coin: ["hasCoin", "droppedCoin"], key: ["hasKey"], stone: ["stoleStone", "hasStoneHidden", "droppedStone"], compass: ["hasCompass"], musicbox: ["hasMusicBox"], flowers: ["hasFlowers"], book: ["hasBook"], seeds: ["hasSeeds", "gardenPlanted", "gardenDead"], photo: ["openedDrawer"], note1: ["sawNote"], note2: ["note2"], hallkey: ["hasHallKey"], map: ["hasMap"] };
+const KEEP_RULES = { feather: ["foundFeather", "featherTaken"], coin: ["hasCoin", "droppedCoin"], key: ["hasKey"], stone: ["stoleStone", "hasStoneHidden", "droppedStone"], compass: ["hasCompass"], musicbox: ["hasMusicBox"], flowers: ["hasFlowers"], book: ["hasBook"], seeds: ["hasSeeds", "gardenPlanted", "gardenDead"], photo: ["openedDrawer"], note1: ["sawNote"], note2: ["note2"], hallkey: ["hasHallKey"], map: ["hasMap"], ywbook: ["ywDone"], jhbook: ["jhDone"] };
 function syncKept() {
   state.kept = state.kept || [];
   Object.keys(KEEP_RULES).forEach(function (k) {
@@ -415,6 +417,90 @@ function awayNews() {
   let t = bits.length ? "Things happened without you: " + bits.join("; ") + "." : "";
   if (state.flags.birdFed && state.daysAway >= 3) t += (t ? " " : "") + "The bird has been waiting on the sill. It looks a little thin, and not at all angry.";
   return t;
+}
+// Make the room yours: show things on the pin, the windowsill and the shelf. Each cycle starts bare.
+const OWN_RULES = { feather: ["foundFeather"], coin: ["hasCoin"], key: ["hasKey"], stone: ["stoleStone"], compass: ["hasCompass"], musicbox: ["hasMusicBox"], flowers: ["hasFlowers"], book: ["hasBook"], photo: ["openedDrawer"], note1: ["sawNote"], note2: ["note2"], hallkey: ["hasHallKey"], map: ["hasMap"], ywbook: ["ywDone"], jhbook: ["jhDone"] };
+const SPOTS = ["pin", "sill", "shelf"];
+const SPOT_ITEMS = {
+  pin: ["photo", "map", "note1", "note2", "compass", "key", "hallkey"],
+  sill: ["musicbox", "flowers", "feather", "coin", "stone"],
+  shelf: ["book", "ywbook", "jhbook", "musicbox", "stone", "feather", "flowers"]
+};
+const SPOT_NAMES = { pin: "the pin", sill: "the windowsill", shelf: "the shelf" };
+const ITEM_NAMES = { feather: "the grey feather", coin: "the tarnished coin", key: "the iron key", stone: "the grey stone", compass: "the brass compass", musicbox: "the music box", flowers: "the dried flowers", book: "the borrowed book", photo: "the photograph", note1: "S.'s note", note2: "S.'s second note", hallkey: "the small brass key", map: "the map", ywbook: "the yellow book", jhbook: "the fog-colored book" };
+const DISPLAY_TEXT = {
+  pin: {
+    photo: "The photograph of the straight tree hangs from the pin where a picture used to be.",
+    map: "The map of the yard hangs from the pin, a little crooked.",
+    note1: "S.'s note is hooked on the pin, its corners already curling.",
+    note2: "S.'s second note hangs from the pin by a thread.",
+    compass: "The brass compass hangs from the pin by its chain, turning slowly.",
+    key: "The iron key hangs from the pin.",
+    hallkey: "A small brass key hangs from the pin."
+  },
+  sill: {
+    feather: "A grey feather lies on the windowsill.",
+    coin: "A tarnished coin rests on the windowsill, catching what light there is.",
+    stone: "A smooth grey stone sits on the windowsill.",
+    musicbox: "The music box sits on the windowsill, lid closed.",
+    flowers: "Dried flowers lie on the windowsill, still smelling faintly of a field."
+  },
+  shelf: {
+    book: "Your borrowed book stands on the crooked shelf, spine out.",
+    ywbook: "The yellow book lies on the shelf. It seems to have yellowed a little more.",
+    jhbook: "The fog-colored book sits at the end of the shelf, as far from the others as it can get.",
+    musicbox: "The music box sits on the shelf, between the old book and the wall.",
+    stone: "A grey stone sits on the shelf, holding the old book upright.",
+    feather: "A grey feather is tucked behind the old book.",
+    flowers: "Dried flowers lean against the shelf."
+  }
+};
+const IVY_SEES = {
+  "pin:photo": "You hung the photograph. Good. A pin should hold something.",
+  "pin:compass": "That compass on your wall keeps turning toward my side of the yard. I don't mind.",
+  "sill:musicbox": "I can hear your music box from here, some nights. It's a little off.",
+  "sill:flowers": "Dried flowers on your sill. So you have kept something. That's more than most.",
+  "shelf:book": "Your book is on the shelf, spine out, so anyone can see what you're reading.",
+  "shelf:ywbook": "That yellow book on your shelf. I wouldn't read it twice."
+};
+function owns(k) { return (OWN_RULES[k] || []).some(function (f) { return state.flags[f]; }); }
+function tidyDisplay() {
+  const d = state.display = state.display || {};
+  state.bare = state.bare || {}; state.stowed = state.stowed || {};
+  SPOTS.forEach(function (sp) { if (d[sp] && !owns(d[sp])) delete d[sp]; });
+  SPOTS.forEach(function (sp) {
+    if (d[sp] || state.bare[sp]) return;
+    const placed = SPOTS.map(function (x) { return d[x]; });
+    const pick = SPOT_ITEMS[sp].filter(function (k) { return owns(k) && placed.indexOf(k) < 0 && !state.stowed[k]; })[0];
+    if (pick) d[sp] = pick;
+  });
+}
+function placeItem(sp, k) {
+  const d = state.display = state.display || {};
+  SPOTS.forEach(function (x) { if (d[x] === k) delete d[x]; });
+  d[sp] = k;
+  if (state.bare) delete state.bare[sp];
+  if (state.stowed) delete state.stowed[k];
+}
+function clearSpot(sp) {
+  const d = state.display = state.display || {}, k = d[sp];
+  delete d[sp];
+  state.bare = state.bare || {}; state.bare[sp] = true;
+  if (k) { state.stowed = state.stowed || {}; state.stowed[k] = true; }
+}
+function pickScene(sp) {
+  return {
+    getText: function () { return "What goes on " + SPOT_NAMES[sp] + "?"; },
+    choices: function () {
+      const d = state.display || {}, out = [];
+      SPOT_ITEMS[sp].forEach(function (k) {
+        if (owns(k)) out.push(C("Put " + ITEM_NAMES[k] + " here" + (d[sp] === k ? " (it is already here)" : ""), "keepsakes", true, null, { onAction: function () { placeItem(sp, k); } }));
+      });
+      out.push(C("Leave it empty", "keepsakes", true, null, { onAction: function () { clearSpot(sp); } }));
+      out.push(back("keepsakes"));
+      return out;
+    }
+  };
 }
 function copyCard() {
   const mine = state.history.filter(function (e) { return e.indexOf("Day " + state.day + ":") === 0; }).pop();
@@ -475,9 +561,8 @@ const scenes = {
       if (f.sawNote) t += " You know about S. now. The note is still in your pocket.";
       if (f.hasKey && !f.openedDrawer) t += " There is a small locked drawer under the window.";
       t += f.hasStoneHidden ? " A loose floorboard sits slightly ajar." : " One of the floorboards looks loose.";
-      if (f.hasBook) t += "\n\nYou have a book from the library.";
-      if (f.hasMusicBox) t += "\n\nA small wooden music box sits on the windowsill.";
-      if (f.hasFlowers) t += "\n\nDried flowers lie on the windowsill, still smelling faintly of a field.";
+      const dsp = state.display || {}, shown = SPOTS.filter(function (sp) { return dsp[sp] && DISPLAY_TEXT[sp][dsp[sp]]; }).map(function (sp) { return DISPLAY_TEXT[sp][dsp[sp]]; });
+      if (shown.length) t += "\n\n" + shown.join(" ");
       if (f.ywMark === "traced") t += "\n\nA faint yellow pattern has begun to creep across the wall behind the bed frame. It was not there before.";
       if (f.ywMark === "peeled") t += "\n\nA long strip of yellow paper has curled off the wall, though your wall was never papered.";
       if (f.jhMark === "hyde") t += "\n\nYour journal has a line in handwriting that is almost yours, but leans the wrong way.";
@@ -836,6 +921,8 @@ const scenes = {
       }
       const e = f.metIvy ? echo([["went into the yellow book", "You came back from that book on Day {d}. You still have its color on your sleeves."], ["cured my cold", "You were sick on Day {d}. You looked smaller then."], ["fed the little brown bird", "You fed the bird on Day {d}. It hasn't forgotten."], ["planted the seeds", "You planted my seeds on Day {d}. I watched them from the window."], ["stole a grey stone", "I counted twelve stones on Day {d}. I have counted eleven since."], ["met Ivy", "You first knocked on Day {d}. I was not surprised."]]) : "";
       if (e) t += "\n\n\"" + e + "\"";
+      const dsp = state.display || {};
+      for (const key in IVY_SEES) { const parts = key.split(":"); if (f.metIvy && dsp[parts[0]] === parts[1]) { t += "\n\n\"" + IVY_SEES[key] + "\""; break; } }
       return t;
     },
     choices: [
@@ -1018,7 +1105,12 @@ const scenes = {
       keys.forEach(function (id) { if (k.indexOf(id) > -1) t += "• " + KEEPSAKES[id] + "\n"; });
       return t + "\nThere is room on the shelf for more.";
     },
-    choices: [back("room")]
+    choices: [
+      C("Change what hangs on the pin", "pick_pin", true, null),
+      C("Change what is on the windowsill", "pick_sill", true, null),
+      C("Change what is on the shelf", "pick_shelf", true, null),
+      back("room")
+    ]
   },
   hall: {
     text: "The narrow door opens onto a hallway you were sure the house didn't have. It is short and dim and smells like a cupboard. Three hooks are screwed into the wall. A tall mirror stands under a sheet. At the far end, a narrow stair is blocked by stacked trunks.",
@@ -1056,6 +1148,9 @@ const scenes = {
     text: "The lock turns. Inside, folded in quarters, is a map of the yard in careful pencil. The wall is on it, and the door, and a long way past both, a place with no name. On the back: \"The wall is not the edge.\"",
     choices: [C("Take the map", "attic", true, null, Object.assign({ setFlag: "hasMap" }, J("I opened the trunk in the attic and took a map of the yard. The wall is not the edge.")))]
   },
+  pick_pin: pickScene("pin"),
+  pick_sill: pickScene("sill"),
+  pick_shelf: pickScene("shelf"),
   new_day: { text: "The light is different. You are awake.", choices: [C("Get up", "room", true, null)] },
   day_end: {
     getText: function () {
@@ -1083,6 +1178,7 @@ const openGroups = {};
 function show() {
   if (state.dayOver && !state.sceneId.startsWith("night_") && state.sceneId !== "dream") state.sceneId = "day_end";
   syncKept();
+  tidyDisplay();
   const scene = scenes[state.sceneId];
   document.getElementById("actions").textContent =
     state.sceneId === "day_end" ? "Day " + state.day : "Day " + state.day + " — Actions left: " + state.actionsLeft + (state.day <= 2 ? "  ·  \"look\" is free, \"do\" costs one action" : "");
@@ -1116,7 +1212,7 @@ function show() {
   const items = [];
   const locked = [];
 
-  scene.choices.forEach(function (choice) {
+  (typeof scene.choices === "function" ? scene.choices() : scene.choices).forEach(function (choice) {
     const f = state.flags;
     if (choice.requiresFlag && !f[choice.requiresFlag]) return;
     if (choice.hideIfFlag && f[choice.hideIfFlag]) return;
