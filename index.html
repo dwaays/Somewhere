@@ -68,7 +68,7 @@ const founders = ["Daniel Botchway", "S.", "The one who fed the bird"];
 const START_FLAGS = { notSickYet: true, notMusicBoxYet: true, notHasSeedsYet: true, notBookYet: true };
 function freshState() {
   return { day: 1, actionsLeft: 3, lastPlayedAt: Date.now(), sceneId: "room", flags: Object.assign({}, START_FLAGS),
-    daysAway: 0, weather: "clear", dailyEvent: "none", sickDays: 0, dayOver: false, history: [], myTraces: [], foundNote: "", inherited: [], seen: {}, visits: {}, endings: [], cycle: 1, v: 1 };
+    daysAway: 0, weather: "clear", dailyEvent: "none", sickDays: 0, dayOver: false, history: [], myTraces: [], foundNote: "", inherited: [], seen: {}, visits: {}, endings: [], cycle: 1, v: 1, kept: [] };
 }
 let state = freshState();
 
@@ -373,11 +373,36 @@ function recordEnding(id) { state.endings = state.endings || []; if (state.endin
 function startNewCycle() {
   const L = parseLegacy(makeLegacy());
   if (L) L.self = true;
-  const keep = { inherited: (state.inherited || []).concat(L ? [L] : []).slice(-5), myTraces: state.myTraces || [], endings: state.endings || [], cycle: (state.cycle || 1) + 1, devOffset: state.devOffset };
+  const keep = { inherited: (state.inherited || []).concat(L ? [L] : []).slice(-5), myTraces: state.myTraces || [], endings: state.endings || [], kept: state.kept || [], cycle: (state.cycle || 1) + 1, devOffset: state.devOffset };
   state = Object.assign(freshState(), keep);
   state.flags.hasInherited = true;
   rollWeather(); rollDailyEvent();
   save();
+}
+// Keepsakes: things you have found. Work out what is kept from the story flags, so new items only need a line here.
+const KEEPSAKES = {
+  feather: "A grey feather. Too clean to have come from the bird.",
+  coin: "A tarnished coin. It is warmer than it should be.",
+  key: "A small iron key. The bird gave it up too easily.",
+  stone: "A smooth grey stone. Heavier every time you hold it.",
+  compass: "A brass compass. The needle never points north.",
+  musicbox: "A wooden music box. The tune is one note wrong.",
+  flowers: "Dried flowers. They still smell like somewhere else.",
+  book: "A borrowed book. The pages remember your thumbs.",
+  seeds: "A paper packet of seeds, with Ivy's handwriting on the fold.",
+  photo: "A photograph of the tree when it was straight.",
+  note1: "A note from S. Four sentences, one of them a warning.",
+  note2: "A second note from S. This one is about the tree.",
+  hallkey: "A small brass key from the empty hook in the hall.",
+  map: "A folded map of the yard. On the back: \"The wall is not the edge.\""
+};
+const KEEP_RULES = { feather: ["foundFeather", "featherTaken"], coin: ["hasCoin", "droppedCoin"], key: ["hasKey"], stone: ["stoleStone", "hasStoneHidden", "droppedStone"], compass: ["hasCompass"], musicbox: ["hasMusicBox"], flowers: ["hasFlowers"], book: ["hasBook"], seeds: ["hasSeeds", "gardenPlanted", "gardenDead"], photo: ["openedDrawer"], note1: ["sawNote"], note2: ["note2"], hallkey: ["hasHallKey"], map: ["hasMap"] };
+function syncKept() {
+  state.kept = state.kept || [];
+  Object.keys(KEEP_RULES).forEach(function (k) {
+    if (state.kept.indexOf(k) < 0 && KEEP_RULES[k].some(function (f) { return state.flags[f]; })) state.kept.push(k);
+  });
+  if (state.kept.length) state.flags.hasKept = true;
 }
 function copyCard() {
   const mine = state.history.filter(function (e) { return e.indexOf("Day " + state.day + ":") === 0; }).pop();
@@ -457,6 +482,7 @@ const scenes = {
       C("Look at the clean paint", "paint", true, "look"),
       C("Look under the mattress", "mattress", true, "look"),
       C("Look at the bookshelf", "bookshelf", true, "look"),
+      C("Look at your keepsakes", "keepsakes", true, "look", { requiresFlag: "hasKept" }),
       C("Look at the scratches on the windowsill", "scratches", true, "look", { requiresDay: 2 }),
       C("Lift the loose floorboard", "floorboard", true, "look"),
       C("Read the book you borrowed", "borrowed_book", true, "read", { requiresFlag: "hasBook" }),
@@ -466,6 +492,7 @@ const scenes = {
       C("Sit on the porch", "porch", true, "look"),
       C("Go see Ivy", "ivy", true, null),
       C("Go out to the yard", "yard", true, null),
+      C("Open the narrow door", "hall", true, null, { requiresDay: 7, teaser: "A narrow door beside the window is painted shut." }),
       C("Read the note under the door", "note2", true, "read", { requiresDay: 5, hideIfFlag: "note2" }),
       C("Walk to the wall at the edge of the yard", "ending_gate", true, "do", { requiresDay: 30 })
     ]
@@ -537,7 +564,7 @@ const scenes = {
   journal: {
     getText: function () {
       if (!state.history.length) return "You open the blank journal. The pages are empty. Your story here hasn't started yet.";
-      return "You open your journal. The pages are filled with your own handwriting.\n\n" + state.history.join("\n") + (state.endings && state.endings.length ? "\n\nEndings found: " + state.endings.length + " of 4" : "");
+      return "You open your journal. The pages are filled with your own handwriting.\n\n" + state.history.join("\n") + ((state.kept && state.kept.length) ? "\n\nKept: " + state.kept.length + " of " + Object.keys(KEEPSAKES).length : "") + (state.endings && state.endings.length ? "\n\nEndings found: " + state.endings.length + " of 4" : "");
     },
     choices: [C("Close the journal", "bookshelf", true, null)]
   },
@@ -701,10 +728,10 @@ const scenes = {
       return t;
     },
     choices: [
-      C("Feed it the bread", "bird_fed", false, undefined, { requiresFlag: "hasBread" }),
-      C("Take the shiny thing", "take_key", false, undefined, { requiresFlag: "birdFed" }),
-      C("Listen to the bird", "bird_name", true, "look", { requiresFlag: "birdFed", requiresDay: 25, hideIfFlag: "heardName" }),
-      C("Just watch it", "yard", true, "look"),
+      C("Feed it the bread", "bird_fed", false, undefined, { requiresFlag: "hasBread", hideIfEvent: "silent_bird" }),
+      C("Take the shiny thing", "take_key", false, undefined, { requiresFlag: "birdFed", hideIfEvent: "silent_bird" }),
+      C("Listen to the bird", "bird_name", true, "look", { requiresFlag: "birdFed", requiresDay: 25, hideIfFlag: "heardName", hideIfEvent: "silent_bird" }),
+      C("Just watch it", "yard", true, "look", { hideIfEvent: "silent_bird" }),
       back("yard")
     ]
   },
@@ -970,6 +997,51 @@ const scenes = {
     text: "The door closes behind you. The light does not change. When you open your eyes, you are lying on a bed frame with no mattress, in a room with one window and a square of unfaded paint where a picture used to be.\n\nThere is a note beside you, in handwriting you know is yours.\n\n\"The room is yours now. Feed the bird.\"",
     choices: [C("Get up", "room", true, null, { onAction: startNewCycle })]
   },
+  keepsakes: {
+    getText: function () {
+      const k = state.kept || [], keys = Object.keys(KEEPSAKES);
+      let t = "On the crooked shelf, beside the old book, you have set out what you have found.\n\n";
+      keys.forEach(function (id) { if (k.indexOf(id) > -1) t += "• " + KEEPSAKES[id] + "\n"; });
+      return t + "\nKept: " + k.length + " of " + keys.length;
+    },
+    choices: [back("room")]
+  },
+  hall: {
+    text: "The narrow door opens onto a hallway you were sure the house didn't have. It is short and dim and smells like a cupboard. Three hooks are screwed into the wall. A tall mirror stands under a sheet. At the far end, a narrow stair is blocked by stacked trunks.",
+    choices: [
+      C("Look at the hooks", "hall_hooks", true, "look"),
+      C("Look at the covered mirror", "hall_mirror", true, "look"),
+      C("Take the small brass key from the empty hook", "hall_key", false, "do", { hideIfFlag: "hasHallKey" }),
+      C("Climb the stair", "attic", true, null, { requiresDay: 14, teaser: "The stair at the far end is blocked by stacked trunks. Not yet." }),
+      C("Go back to the room", "room", true, null)
+    ]
+  },
+  hall_hooks: { text: "Three hooks. One holds a coat exactly like yours. One holds a coat that is older. The third is empty, and the wall behind it is cleaner, the way a wall gets when something has hung there a long time.", choices: [back("hall")] },
+  hall_mirror: {
+    getText: function () { return "Under the sheet, your reflection stands a half-step behind where you do." + (state.cycle > 1 ? " It nods, like someone who has done this before." : ""); },
+    choices: [back("hall")]
+  },
+  hall_key: { text: "The key is warm, as if someone let go of it a moment ago. It is smaller than any key you have found. You can't think what it would open.", choices: [C("Go back", "hall", true, null, Object.assign({ setFlag: "hasHallKey" }, J("I took a small brass key from the empty hook in the hall.")))] },
+  attic: {
+    text: "The stair is steep, and the trunks are lighter than they looked. Up here the air is old and still. A rocking chair faces a small round window. Against the far wall sits a trunk with a small brass lock.",
+    choices: [
+      C("Look at the rocking chair", "attic_chair", true, "look"),
+      C("Look out of the round window", "attic_window", true, "look"),
+      C("Look at the trunk", "attic_trunk", true, "look"),
+      C("Open the trunk", "trunk_open", false, "do", { requiresFlag: "hasHallKey", hideIfFlag: "hasMap" }),
+      C("Go back down", "hall", true, null)
+    ]
+  },
+  attic_chair: { text: "The chair is rocking, slowly, as if someone just stood up. It stops when you look at it.", choices: [back("attic")] },
+  attic_window: { text: "From up here you can see the stone wall, and the door in it, and a field behind the wall that you could swear isn't there from the yard. When you blink, it is gone.", choices: [back("attic")] },
+  attic_trunk: {
+    getText: function () { return state.flags.hasHallKey ? "Your small brass key fits the lock exactly." : "The lock is small and brass. It wants a smaller key than any you have."; },
+    choices: [back("attic")]
+  },
+  trunk_open: {
+    text: "The lock turns. Inside, folded in quarters, is a map of the yard in careful pencil. The wall is on it, and the door, and a long way past both, a place with no name. On the back: \"The wall is not the edge.\"",
+    choices: [C("Take the map", "attic", true, null, Object.assign({ setFlag: "hasMap" }, J("I opened the trunk in the attic and took a map of the yard. The wall is not the edge.")))]
+  },
   new_day: { text: "The light is different. You are awake.", choices: [C("Get up", "room", true, null)] },
   day_end: {
     getText: function () {
@@ -996,6 +1068,7 @@ const openGroups = {};
 
 function show() {
   if (state.dayOver && !state.sceneId.startsWith("night_") && state.sceneId !== "dream") state.sceneId = "day_end";
+  syncKept();
   const scene = scenes[state.sceneId];
   document.getElementById("actions").textContent =
     state.sceneId === "day_end" ? "Day " + state.day : "Day " + state.day + " — Actions left: " + state.actionsLeft + (state.day <= 2 ? "  ·  \"look\" is free, \"do\" costs one action" : "");
@@ -1033,6 +1106,7 @@ function show() {
     const f = state.flags;
     if (choice.requiresFlag && !f[choice.requiresFlag]) return;
     if (choice.hideIfFlag && f[choice.hideIfFlag]) return;
+    if (choice.hideIfEvent && state.dailyEvent === choice.hideIfEvent) return;
     if (choice.hideIfToday && f[choice.hideIfToday] === state.day) return;
     if (choice.dayAfter && !(f[choice.dayAfter] < state.day)) return;
     if (choice.rareAfter && f[choice.rareAfter] && state.day % 3 !== 0) return;
