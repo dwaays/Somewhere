@@ -22,6 +22,8 @@ body{transition:background 2s;background:#1a1a1a;color:#e8e4dc;font-family:Georg
 @media (prefers-reduced-motion:reduce){#text{animation:none}}
 button.choice{display:block;width:100%;text-align:left;background:none;border:1px solid #3a3a3a;color:#e8e4dc;font-family:inherit;font-size:calc(var(--fs,18px) - 2px);padding:14px 16px;margin-bottom:10px;border-radius:4px;cursor:pointer}
 button.choice:hover{border-color:#8a8a8a}
+button.choice[disabled]{opacity:.55;cursor:default;border-style:dashed}
+button.choice[disabled]:hover{border-color:#3a3a3a}
 .tag{color:#8c8c8c;font-size:13px;font-style:italic}
 #support{margin-top:60px;text-align:center;font-size:13px}
 #support a{color:#8c8c8c;text-decoration:none;border-bottom:1px dotted #8c8c8c;margin:0 10px}
@@ -423,7 +425,7 @@ const C = (label, next, free, tag, x) => Object.assign({ label: label, next: nex
 const back = (n) => C("Go back", n, true, null);
 const J = (t) => ({ onAction: function () { writeJournal(t); } });
 // Book-world progress: marks the stage, remembers which day it happened, writes the journal
-const TR = (place) => C("Leave a trace here", "trace_menu", false, "trace", { hideIfToday: "traceDay", onAction: function () { state.tracePlace = place; } });
+const TR = (place) => C("Leave a trace here", "trace_menu", false, "trace", { hideIfToday: "traceDay", requiresDay: 2, teaser: "You have nothing to leave here yet.", onAction: function () { state.tracePlace = place; } });
 const Y = (flags, j, dayKey) => ({ onAction: function () { flags.forEach(function (k) { state.flags[k] = true; }); state.flags[dayKey || "ywDay"] = state.day; writeJournal(j); } });
 
 const scenes = {
@@ -587,11 +589,11 @@ const scenes = {
       C("Look at the patch of dirt", "garden", true, "look"),
       C("Look at the ground by the wall", "footprints", true, "look", { requiresDay: 3 }),
       C("Follow the grey hare", "hare_secret", false, undefined, { requiresAllFlags: ["birdFed", "stoleStone"] }),
-      C("Go to the ruined library", "library", false),
+      C("Go to the ruined library", "library", false, undefined, { requiresDay: 3, teaser: "A path leads away from the well toward something half-collapsed, but the mud is too deep today." }),
       C("Pick up the feather", "yard", false, undefined, { setFlag: "foundFeather", onAction: function () { writeJournal("I found a feather stuck in the bark of the leaning tree."); } }),
-      C("Approach the man with the cart", "yard_cart", false),
+      C("Approach the man with the cart", "yard_cart", false, undefined, { requiresDay: 2, teaser: "Fresh wheel tracks end at the leaning tree, but no one is there yet." }),
       C("Follow the compass", "compass_wall", false, "do", { requiresFlag: "hasCompass", requiresDay: 20, hideIfFlag: "compassWall" }),
-      C("Go to the old stone well", "well", false),
+      C("Go to the old stone well", "well", false, undefined, { requiresDay: 2, teaser: "Something made of stone sits at the edge of the yard, hidden by tall weeds." }),
       C("Stand in the rain", "catch_cold", false, undefined, { requiresFlag: "notSickYet", requiresWeather: "rain" }),
       C("Go back inside", "room", true, null)
     ]
@@ -634,7 +636,7 @@ const scenes = {
       C("Read 'Frankenstein'", "lib_frank", true, "read"),
       C("Read 'The Yellow Wallpaper'", "lib_yellow", true, "read"),
       C("Read the old poetry book", "lib_poem", true, "read"),
-      C("Step into 'The Yellow Wallpaper'", "yw_1", false, "enter a book", { hideIfFlag: "ywS1" }),
+      C("Step into 'The Yellow Wallpaper'", "yw_1", false, "enter a book", { hideIfFlag: "ywS1", requiresDay: 6, teaser: "The yellow book is too heavy to open. Not today." }),
       C("Go back into the yellow nursery", "yw_2", false, "enter a book", { requiresFlag: "ywS1", hideIfFlag: "ywS2", dayAfter: "ywDay" }),
       C("Go back into the yellow nursery", "yw_3", false, "enter a book", { requiresFlag: "ywS2", hideIfFlag: "ywDone", dayAfter: "ywDay" }),
       C("Step into 'Strange Case of Dr Jekyll and Mr Hyde'", "jh_1", false, "enter a book", { requiresFlag: "ywDone", hideIfFlag: "jhS1" }),
@@ -728,7 +730,7 @@ const scenes = {
       C("Show him a stranger's slip of paper", "cart_received", true, "talk", { onAction: importLegacy }),
       C("Read the journals he keeps", "legacy_read", true, "read", { requiresFlag: "hasInherited" }),
       C("Offer him your coat", "cart_coat_give", false, "do", { requiresDay: 8, hideIfFlag: "coatGiven" }),
-      C("Climb into the back of the cart", "cart_inside", false, "do"),
+      C("Climb into the back of the cart", "cart_inside", false, "do", { requiresDay: 6, teaser: "The back of the cart is covered with a heavy tarp, tied down tight." }),
       C("Look closely at the cart", "cart_look", true, "look"),
       C("Walk away", "yard", true, null)
     ]
@@ -799,7 +801,7 @@ const scenes = {
     choices: [
       C("Ask her about the room", "ivy_room", true, "talk", { setFlag: "metIvy", onAction: function () { writeJournal("I met Ivy. She has been expecting me."); } }),
       C("Ask her for medicine", "ivy_cure", true, "talk", { requiresFlag: "isSick" }),
-      C("Ask for something to plant", "ivy_seeds", true, "talk", { requiresFlag: "metIvy" }),
+      C("Ask for something to plant", "ivy_seeds", true, "talk", { requiresFlag: "metIvy", requiresDay: 3 }),
       C("Show her the photograph", "ivy_photo", true, "talk", { requiresFlag: "openedDrawer" }),
       C("Ask her what day it is", "ivy_day", true, "talk", { requiresFlag: "metIvy", requiresDay: 4 }),
       C("Ask about S.", "ivy_s", true, "talk", { requiresFlag: "metIvy", requiresDay: 12, hideIfFlag: "knowsS" }),
@@ -1025,6 +1027,7 @@ function show() {
   const here = state.sceneId;
   const prevSeen = state.seen && state.seen[here];
   const items = [];
+  const locked = [];
 
   scene.choices.forEach(function (choice) {
     const f = state.flags;
@@ -1036,7 +1039,15 @@ function show() {
     if (choice.requiresEvent && state.dailyEvent !== choice.requiresEvent) return;
     if (out && !choice.free) return;
     if (choice.requiresWeather && state.weather !== choice.requiresWeather) return;
-    if (choice.requiresDay && state.day < choice.requiresDay) return;
+    if (choice.requiresDay && state.day < choice.requiresDay) {
+      if (choice.teaser) {
+        const lk = document.createElement("button");
+        lk.className = "choice"; lk.disabled = true; lk.setAttribute("aria-disabled", "true");
+        lk.innerHTML = choice.teaser + " <span class='tag'>not yet</span>";
+        locked.push(lk);
+      }
+      return;
+    }
     if (choice.requiresAllFlags && !choice.requiresAllFlags.every(function (x) { return f[x]; })) return;
 
     const isNew = !!prevSeen && prevSeen.indexOf(choice.label) < 0;
@@ -1077,6 +1088,7 @@ function show() {
   });
 
   items.forEach(function (it) { if (!it.folded) box.appendChild(it.button); });
+  locked.forEach(function (b) { box.appendChild(b); });
   Object.keys(folded).forEach(function (g) {
     const key = here + "|" + g, list = folded[g], isOpen = !!openGroups[key];
     const t = document.createElement("button");
