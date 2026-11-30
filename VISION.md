@@ -62,8 +62,8 @@ Right now players read a story and collect things. They don't yet *make the plac
 
 ## Open questions for the author
 
-- **The loop.** Leaving through the wall door starts a new cycle from Day 1 (keepsakes, endings and traces stay). Is that "sent back to the start"? If so, make it a gentler continuation.
-- **The dark books.** The Yellow Wallpaper and Jekyll and Hyde book-worlds are uneasy. Do they fit "warm and strange"?
+- **The loop.** Leaving through the wall door starts a new cycle from Day 1 (keepsakes, endings and traces stay, and the first days now say you have been here before). Is that "sent back to the start"? If so, make it a gentler continuation.
+- **The dark books.** The Yellow Wallpaper and Jekyll and Hyde book-worlds are uneasy. The marks they leave in the room now fade over a few weeks. Do they still fit "warm and strange"?
 
 ## If you are reading this after the author is gone
 
