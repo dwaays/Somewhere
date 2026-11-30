@@ -22,6 +22,7 @@ If you are reading this because the original author is no longer around: the gam
 3. **Test quickly.** Add `?dev=1` to the link for "Skip to tomorrow", "Jump to day..." and "Refill actions".
 4. **Shared things use the date, not `Math.random()`.** Use `dayRand()` so all players see the same thing.
 5. **Never show typed text from other players.** Everything shown from a slip is built from fixed phrases in `LEG_LINES` and the trace lists.
+6. **Test before you commit.** Run `node tests/smoke.js` (Node 18 or newer). It renders every scene, clicks every button and plays at random. `FLAGS.md` explains every flag and state field.
 
 ### Adding a keepsake or a door
 
@@ -59,7 +60,7 @@ Read `VISION.md` first. Its governing sentence decides what gets added and what 
 
 - Written by Dwaays.
 - Short passages from public-domain works (Mary Shelley, Charlotte Perkins Gilman, Edgar Allan Poe) appear in the ruined library. The Jekyll and Hyde and Yellow Wallpaper book-worlds are original scenes inspired by those books.
-- **Licence: not yet chosen.** Pick one before sharing the code widely (MIT is a common default for code) and add a `LICENSE` file.
+- **Licence:** MIT (see `LICENSE`). Change it before sharing widely if you prefer another.
 
 ## Maintainers
 
