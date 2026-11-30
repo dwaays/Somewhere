@@ -41,7 +41,7 @@ a:focus-visible,button:focus-visible{outline:2px solid #c9b27a;outline-offset:2p
   <p>A quiet text game.<br>Three actions a day.<br>It remembers.<br><br><span style="font-size:15px">You wake in a room that isn't yours.<br>Stay a while.</span></p>
   <button class="choice" onclick="beginGame()">Begin</button>
   <a href="javascript:void(0)" onclick="toggleHow()">How to play</a>
-  <p id="how" style="display:none;font-size:15px;max-width:360px;margin:20px 0 0">Tap an option to choose it. Options marked "look" are free. Options marked "do" cost one of your three actions for the day. When they run out, rest, and come back tomorrow. The story remembers what you did.</p>
+  <p id="how" style="display:none;font-size:15px;max-width:360px;margin:20px 0 0">Tap an option to choose it. Options marked "look" are free. Options marked "do" cost one of your three actions for the day. When they run out, rest, and come back tomorrow. The story remembers what you did.<br><br>On iPhone, tap Share, then "Add to Home Screen", so your story stays safe if you take a break.</p>
 </div>
 <div id="game-ui" style="display:none">
   <p id="actions"></p><p id="text" aria-live="polite"></p><div id="choices"></div>
@@ -87,6 +87,7 @@ function beginGame() {
   document.getElementById("support").style.display = "block";
   if (new URLSearchParams(location.search).get("dev") === "1") document.getElementById("dev").style.display = "block";
   if (FEEDBACK_URL) { const fb = document.getElementById("fb"); fb.href = FEEDBACK_URL; fb.style.display = "inline"; }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   load(); rollWeather(); rollDailyEvent(); checkTime(); show();
   setInterval(function () { if (checkTime()) show(); }, 60000);
 }
@@ -398,7 +399,7 @@ const KEEPSAKES = {
   ywbook: "A yellow book. Its color has stayed on your fingers.",
   jhbook: "A book the color of fog. You would rather not open it again."
 };
-const KEEP_RULES = { feather: ["foundFeather", "featherTaken"], coin: ["hasCoin", "droppedCoin"], key: ["hasKey"], stone: ["stoleStone", "hasStoneHidden", "droppedStone"], compass: ["hasCompass"], musicbox: ["hasMusicBox"], flowers: ["hasFlowers"], book: ["hasBook"], seeds: ["hasSeeds", "gardenPlanted", "gardenDead"], photo: ["openedDrawer"], note1: ["sawNote"], note2: ["note2"], hallkey: ["hasHallKey"], map: ["hasMap"], ywbook: ["ywDone"], jhbook: ["jhDone"] };
+const KEEP_RULES = { feather: ["foundFeather", "featherTaken"], coin: ["hasCoin", "droppedCoin"], key: ["hasKey"], stone: ["stoleStone", "hasStoneHidden", "droppedStone"], compass: ["hasCompass"], musicbox: ["hasMusicBox"], flowers: ["hasFlowers"], book: ["hasBook"], seeds: ["hasSeeds", "gardenPlanted"], photo: ["openedDrawer"], note1: ["sawNote"], note2: ["note2"], hallkey: ["hasHallKey"], map: ["hasMap"], ywbook: ["ywDone"], jhbook: ["jhDone"] };
 function syncKept() {
   state.kept = state.kept || [];
   Object.keys(KEEP_RULES).forEach(function (k) {
@@ -555,18 +556,24 @@ const Y = (flags, j, dayKey) => ({ onAction: function () { flags.forEach(functio
 const scenes = {
   room: {
     getText: function () {
-      const f = state.flags;
+      const f = state.flags, s = getSeason();
       let t = "One window. A bed with a frame but no mattress. A pin where a picture used to be, and a square of unfaded paint around it.";
       if (state.day > 15) t = "The room feels less like a stranger's now. The pin is still there. The paint still faded around it.";
+      if (s === "Spring") t += " Damp air comes through the cracks around the frame, smelling of wet earth.";
+      else if (s === "Summer") t += " Dust motes hang still in the warm air, and the floorboards give a dry creak.";
+      else if (s === "Autumn") t += " A draft slips under the door, carrying the smell of dry leaves.";
+      else t += " Cold radiates from the glass, and frost has crept along the bottom of the pane.";
+      if (state.cycle > 1 && state.day <= 3) t += " The dust on the bed frame holds the shape of someone who lay here before. You.";
       if (f.sawNote) t += " You know about S. now. The note is still in your pocket.";
       if (f.hasKey && !f.openedDrawer) t += " There is a small locked drawer under the window.";
       t += f.hasStoneHidden ? " A loose floorboard sits slightly ajar." : " One of the floorboards looks loose.";
       const dsp = state.display || {}, shown = SPOTS.filter(function (sp) { return dsp[sp] && DISPLAY_TEXT[sp][dsp[sp]]; }).map(function (sp) { return DISPLAY_TEXT[sp][dsp[sp]]; });
       if (shown.length) t += "\n\n" + shown.join(" ");
-      if (f.ywMark === "traced") t += "\n\nA faint yellow pattern has begun to creep across the wall behind the bed frame. It was not there before.";
-      if (f.ywMark === "peeled") t += "\n\nA long strip of yellow paper has curled off the wall, though your wall was never papered.";
-      if (f.jhMark === "hyde") t += "\n\nYour journal has a line in handwriting that is almost yours, but leans the wrong way.";
-      if (f.jhMark === "knock") t += "\n\nSomeone knocked twice on the door in the night. When you open it, the step is empty and slightly wet.";
+      const yAge = state.day - (f.ywDay || state.day), jAge = state.day - (f.jhDay || state.day);
+      if (f.ywMark === "traced") t += yAge < 10 ? "\n\nA faint yellow pattern has begun to creep across the wall behind the bed frame. It was not there before." : yAge < 24 ? "\n\nThe yellow pattern behind the bed frame has faded to the color of old tea." : "";
+      if (f.ywMark === "peeled") t += yAge < 10 ? "\n\nA long strip of yellow paper has curled off the wall, though your wall was never papered." : yAge < 24 ? "\n\nThe curled strip of yellow paper has dried out and gone brittle." : "";
+      if (f.jhMark === "hyde") t += jAge < 10 ? "\n\nYour journal has a line in handwriting that is almost yours, but leans the wrong way." : jAge < 24 ? "\n\nThe line in your journal has stopped leaning. It could almost be yours." : "";
+      if (f.jhMark === "knock") t += jAge < 10 ? "\n\nSomeone knocked twice on the door in the night. When you open it, the step is empty and slightly wet." : jAge < 24 ? "\n\nThe knocking has stopped. The step stays dry now." : "";
       if (state.day >= 5 && !f.note2) t += "\n\nA folded paper lies on the floor, just inside the door.";
       if (state.day >= 30 && !f.endingSeen) t += "\n\nSomething is different about the stone wall today. You can feel it from here.";
       if (f.endingSeen && f.endingId === 0) t += "\n\nThe room has stopped feeling borrowed.";
@@ -710,7 +717,7 @@ const scenes = {
       C("Look at the tree", "yard_tree", true, "look"),
       C("Look at the bird", "yard_bird", true, "look"),
       C("Look at the stone wall", "founder_wall", true, "look"),
-      C("Look at the patch of dirt", "garden", true, "look", { requiresAny: ["hasSeeds", "gardenPlanted", "gardenDead"] }),
+      C("Look at the patch of dirt", "garden", true, "look", { requiresAny: ["hasSeeds", "gardenPlanted"] }),
       C("Look at the ground by the wall", "footprints", true, "look", { requiresDay: 3 }),
       C("Follow the grey hare", "hare_secret", true, null, { requiresAllFlags: ["birdFed", "stoleStone"] }),
       C("Go to the ruined library", "library", true, null, { requiresDay: 3, teaser: "A path leads away from the well toward something half-collapsed, but the mud is too deep today." }),
@@ -725,7 +732,6 @@ const scenes = {
   garden: {
     getText: function () {
       const f = state.flags;
-      if (f.gardenDead) return "The plant is withered and brown. It went too long without water. It's dead now.";
       if (!f.gardenPlanted) return "There is a patch of soft, dark dirt near the wall. It looks like good soil for planting.";
       const g = f.gardenGrowth || 0;
       let t = "You look at the patch of dirt. ";
@@ -741,7 +747,6 @@ const scenes = {
     choices: [
       C("Plant the seeds", "garden", false, "do", { requiresFlag: "hasSeeds", setFlag: "gardenPlanted", clearFlag: "hasSeeds", onAction: function () { writeJournal("I planted the seeds Ivy gave me."); } }),
       C("Water the plant", "garden", false, "do", { requiresFlag: "gardenPlanted", setFlag: "gardenWatered", onAction: function () { writeJournal("I watered the plant."); } }),
-      C("Pull the dead plant out", "garden", false, "do", { requiresFlag: "gardenDead", onAction: function () { const f = state.flags; f.gardenDead = false; f.gardenPlanted = false; f.gardenGrowth = 0; f.gardenThirst = 0; } }),
       back("yard")
     ]
   },
@@ -943,7 +948,6 @@ const scenes = {
     getText: function () {
       const f = state.flags;
       if (f.hasSeeds || f.gardenPlanted) return "Ivy shakes her head. \"I only had the one packet. You'll have to make do.\"";
-      if (f.gardenDead) return "Ivy sighs. \"Pull out what's left of it. I'll find you another packet. Water it this time.\"";
       return "Ivy reaches into a small wooden box and pulls out a paper packet. \"Here. Seeds. For the yard. The dirt is good, if you water it. It takes time, though. Days.\"";
     },
     choices: [
