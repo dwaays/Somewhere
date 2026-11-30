@@ -26,7 +26,7 @@ If you are reading this because the original author is no longer around: the gam
 
 ### Adding a keepsake or a door
 
-- **Keepsake:** add a line to `KEEPSAKES` and the flags that mean "the player has it" to `KEEP_RULES`. It then shows on the shelf and in the "Kept: N of M" count automatically.
+- **Keepsake:** add a line to `KEEPSAKES` and the flags that mean "the player has it" to `KEEP_RULES`. It then shows on the shelf automatically. (There are no totals or counters on purpose: progress is felt, not counted.)
 - **Door:** add a room choice with `requiresDay` and a `teaser`, then write the scenes behind it. The hall (Day 7) and attic (Day 14) are examples. A good next door: Day 21.
 
 A keepsake can also be shown in the room: add it to `OWN_RULES`, `SPOT_ITEMS`, `ITEM_NAMES` and `DISPLAY_TEXT`. Every book-world should leave a volume on the shelf (see `ywbook` and `jhbook`).
