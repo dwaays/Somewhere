@@ -49,7 +49,7 @@ a:focus-visible,button:focus-visible{outline:2px solid #c9b27a;outline-offset:2p
 <div id="support" style="display:none">
   <a href="https://myhappr.com/somewheregame" target="_blank">Become a Founder</a>
   <a href="javascript:void(0)" onclick="cycleTextSize()">Text size</a>
-  <a id="fb" href="#" target="_blank" style="display:none">Tell me what you think</a>
+  <a id="fb" href="#" target="_blank" style="display:none">Leave a review</a>
   <a href="javascript:void(0)" id="snd" onclick="toggleSound()">Sound: off</a>
   <a href="javascript:void(0)" onclick="exportSave()">Export</a>
   <a href="javascript:void(0)" onclick="importSave()">Import</a>
@@ -62,8 +62,8 @@ a:focus-visible,button:focus-visible{outline:2px solid #c9b27a;outline-offset:2p
 </div>
 
 <script>
-// Paste a link to a feedback form here (Google Forms, Tally...). The "Tell me what you think" link stays hidden until you do.
-const FEEDBACK_URL = "";
+// Where players can rate and review the game. The link is hidden when the game is already running on itch.io.
+const FEEDBACK_URL = "https://dwaays.itch.io/somewhere";
 const founders = ["Daniel Botchway", "S.", "The one who fed the bird"];
 const START_FLAGS = { notSickYet: true, notMusicBoxYet: true, notHasSeedsYet: true, notBookYet: true };
 function freshState() {
@@ -88,7 +88,7 @@ function beginGame() {
   document.getElementById("game-ui").style.display = "block";
   document.getElementById("support").style.display = "block";
   if (new URLSearchParams(location.search).get("dev") === "1") document.getElementById("dev").style.display = "block";
-  if (FEEDBACK_URL) { const fb = document.getElementById("fb"); fb.href = FEEDBACK_URL; fb.style.display = "inline"; }
+  if (FEEDBACK_URL && (location.hostname || "").indexOf("itch") < 0) { const fb = document.getElementById("fb"); fb.href = FEEDBACK_URL; fb.style.display = "inline"; }
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   load(); rollWeather(); rollDailyEvent(); checkTime(); show();
   setInterval(function () { if (checkTime()) show(); }, 60000);
