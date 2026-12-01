@@ -72,9 +72,11 @@ function freshState() {
 }
 let state = freshState();
 
-function save() { state.lastPlayedAt = Date.now(); localStorage.setItem("somewhere_save", JSON.stringify(state)); }
+let storageOK = true;
+function save() { state.lastPlayedAt = Date.now(); try { localStorage.setItem("somewhere_save", JSON.stringify(state)); } catch (e) { storageOK = false; } }
 function load() {
-  const saved = localStorage.getItem("somewhere_save");
+  let saved = null;
+  try { saved = localStorage.getItem("somewhere_save"); } catch (e) { storageOK = false; }
   if (saved) {
     state = Object.assign(freshState(), JSON.parse(saved));
     for (const k in START_FLAGS) if (state.flags[k] === undefined) state.flags[k] = true;
@@ -94,7 +96,7 @@ function beginGame() {
 function resetGame() {
   const sure = prompt("This erases your whole story and starts again at Day 1.\nTip: tap Export first if you want a copy.\n\nType ERASE to confirm.");
   if (sure && sure.trim().toUpperCase() === "ERASE") {
-    localStorage.removeItem("somewhere_save");
+    try { localStorage.removeItem("somewhere_save"); } catch (e) {}
     state = freshState(); save(); location.reload();
   }
 }
@@ -503,12 +505,54 @@ function pickScene(sp) {
     }
   };
 }
-function copyCard() {
+// End of day: a different closing line each day (the same for every player), and a card worth sharing
+const HOOKS = [
+  "Somewhere is quiet now. Far off, someone is walking on gravel that isn't there.",
+  "The lamp in Ivy's window stays on a long time tonight.",
+  "Something knocks twice on the tree. Then stops.",
+  "The wind turns the pages of a book you left closed.",
+  "A cart wheel creaks in the dark. It does not come closer.",
+  "Down in the well, something hums the first half of a lullaby.",
+  "The bird sleeps with one eye open, the way it always has.",
+  "A moth finds the lamp and decides to stay.",
+  "Somewhere in the house, a door closes that you did not know was open.",
+  "The stone wall keeps the day's warmth long after dark.",
+  "The step outside your door is swept before morning, whether or not you ask.",
+  "Your shadow stays on the wall a moment after the lamp goes out.",
+  "Someone lights a candle at the edge of the yard, and then does not come closer.",
+  "The tree leans a little further, as if listening to the room.",
+  "The square of bright paint gives off a faint warmth, like a hand.",
+  "Footsteps cross the yard, slow and sure. They stop at the wall.",
+  "Something small and grey sits at the edge of the yard for a long time, then is gone.",
+  "Somewhere, a kettle clicks off. No one comes to pour it.",
+  "A page turns somewhere, though no one is reading.",
+  "The night smells of bread that has not been baked yet.",
+  "Ivy's window goes dark, then light again, as if she had changed her mind.",
+  "The bed frame settles, as if someone has sat down at its edge.",
+  "A very small bell rings once, far away, and the whole house listens.",
+  "Nothing moves. That is how you know the world is paying attention."
+];
+const SKY_LINES = ["Everyone in Somewhere had the same {sky} today.", "Today's {sky} belonged to everyone here.", "Everywhere in Somewhere, the same {sky}."];
+const CLOSE_LINES = [
+  "Come back tomorrow. Somewhere will remember.",
+  "Sleep well. The room will keep your place.",
+  "Whatever you did today is already part of the room.",
+  "Tomorrow will find you here.",
+  "Rest now. Nothing here is in a hurry.",
+  "The lamp stays lit. Come back when you can.",
+  "Somewhere keeps its own time. It will wait.",
+  "Go gently. The world will carry on without you, and still remember you."
+];
+function dayHook() { return HOOKS[((worldDay() % HOOKS.length) + HOOKS.length) % HOOKS.length]; }
+function cardText() {
   const mine = state.history.filter(function (e) { return e.indexOf("Day " + state.day + ":") === 0; }).pop();
-  const ev = state.dailyEvent !== "none" ? ", " + state.dailyEvent.replace("_", " ") : "";
-  const txt = "SOMEWHERE — Day " + state.day + "\n" + getSeason() + ", " + state.weather + ev + "\n" +
-    (mine ? mine.replace(/^Day \d+: /, "") : whisper()) + "\nhttps://dwaays.github.io/Somewhere/";
-  if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(function () {});
+  return "SOMEWHERE · Day " + state.day + "\n" + getSeason() + " · " + state.weather + "\n\n" + dayHook() + (mine ? "\n" + mine.replace(/^Day \d+: /, "") : "") + "\n\nhttps://dwaays.github.io/Somewhere/";
+}
+function copyCard() {
+  const txt = cardText();
+  state.flags.cardDay = state.day;
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(function () { prompt("Copy this card:", txt); });
+  else prompt("Copy this card:", txt);
 }
 function getSeason() {
   const d = (((worldDay() % 28) + 28) % 28) + 1;
@@ -1158,20 +1202,19 @@ const scenes = {
   new_day: { text: "The light is different. You are awake.", choices: [C("Get up", "room", true, null)] },
   day_end: {
     getText: function () {
-      const hooks = [
-        "Somewhere is quiet now. Far off, someone is walking on gravel that isn't there.",
-        "The lamp in Ivy's window stays on a long time tonight.",
-        "Something knocks twice on the tree. Then stops.",
-        "The wind turns the pages of a book you left closed.",
-        "A cart wheel creaks in the dark. It does not come closer."
-      ];
-      const sky = { rain: "rain", fog: "fog", clear: "clear sky" }[state.weather];
-      return hooks[state.day % hooks.length] + "\n\nEveryone in Somewhere had the same " + sky + " today. Come back tomorrow. Somewhere will remember.";
+      const sky = { rain: "rain", fog: "fog", clear: "clear sky" }[state.weather] || "sky", wd = worldDay();
+      let t = dayHook();
+      const mine = state.history.filter(function (e) { return e.indexOf("Day " + state.day + ":") === 0; }).pop();
+      if (mine) t += "\n\nYour journal says: \"" + mine.replace(/^Day \d+: /, "") + "\"";
+      t += "\n\n" + SKY_LINES[((wd % 3) + 3) % 3].replace("{sky}", sky) + " " + CLOSE_LINES[((wd % CLOSE_LINES.length) + CLOSE_LINES.length) % CLOSE_LINES.length];
+      if (state.flags.cardDay === state.day) t += "\n\nCopied. Paste it anywhere you like:\n\n" + cardText();
+      return t;
     },
     choices: [C("Copy today's card", "day_end", true, "share", { onAction: copyCard })]
   }
 };
 
+const QUIET_SCENES = ["day_end", "journal", "bookshelf", "book_read_1", "book_read_2", "book_read_3", "book_read_4", "keepsakes", "pick_pin", "pick_sill", "pick_shelf"];
 const NO_SLEEP = ["new_day", "morning", "dream", "porch", "porch_sit", "day_end", "yw_1", "yw_2", "yw_3", "jh_1", "jh_2", "jh_3", "trace_menu", "ending_gate", "ending_stay", "ending_leave", "ending_loop", "ending_brick"];
 
 // Choice display: long lists fold into one button, and newly unlocked choices get a small "new" mark
@@ -1180,12 +1223,12 @@ const NEW_HTML = " <span class='tag' style='color:#c9b27a'>new</span>";
 const openGroups = {};
 
 function show() {
-  if (state.dayOver && !state.sceneId.startsWith("night_") && state.sceneId !== "dream") state.sceneId = "day_end";
+  if (state.dayOver && !state.sceneId.startsWith("night_") && state.sceneId !== "dream" && QUIET_SCENES.indexOf(state.sceneId) < 0) state.sceneId = "day_end";
   syncKept();
   tidyDisplay();
   const scene = scenes[state.sceneId];
   document.getElementById("actions").textContent =
-    state.sceneId === "day_end" ? "Day " + state.day : "Day " + state.day + " — Actions left: " + state.actionsLeft + (state.day <= 2 ? "  ·  \"look\" is free, \"do\" costs one action" : "");
+    (state.sceneId === "day_end" || state.dayOver) ? "Day " + state.day : "Day " + state.day + " — Actions left: " + state.actionsLeft + (state.day <= 2 ? "  ·  \"look\" is free, \"do\" costs one action" : "");
   let txt = scene.getText ? scene.getText() : scene.text;
   const vn = (state.visits && state.visits[state.sceneId]) || 0;
   if (vn >= 2 && VARIANTS[state.sceneId]) txt = VARIANTS[state.sceneId][(vn - 2) % VARIANTS[state.sceneId].length];
@@ -1195,11 +1238,12 @@ function show() {
   const tx = document.getElementById("text");
   tx.textContent = txt;
   tx.style.animation = "none"; void tx.offsetWidth; tx.style.animation = "";
+  if (!storageOK) document.getElementById("actions").textContent += "  ·  this browser isn't keeping your progress";
   applyAtmosphere(); soundUpdate();
 
   const box = document.getElementById("choices");
   box.innerHTML = "";
-  const canSleep = !NO_SLEEP.includes(state.sceneId) && !state.sceneId.startsWith("night_");
+  const canSleep = !NO_SLEEP.includes(state.sceneId) && !state.sceneId.startsWith("night_") && !state.dayOver;
 
   function sleepButton(label) {
     const b = document.createElement("button");
