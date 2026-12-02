@@ -12,9 +12,9 @@ const els = {};
 global.document = { body: { style: {} }, documentElement: mkEl(), getElementById: (k) => (els[k] = mkEl()), createElement: mkEl };
 const store = {};
 global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
-global.window = global; global.navigator = {}; global.setInterval = () => {}; global.location = { reload() {}, search: "" };
+global.window = global; global.addEventListener = () => {}; global.scrollTo = () => {}; global.navigator = {}; global.setInterval = () => {}; global.location = { reload() {}, search: "" };
 global.alert = () => {}; global.confirm = () => true; let promptValue = null; global.prompt = () => promptValue;
-eval(m[1] + ";globalThis.G={scenes,get state(){return state},set state(v){state=v},freshState,show,startNewDay,makeLegacy};");
+eval(m[1] + ";globalThis.G={scenes,get state(){return state},set state(v){state=v},freshState,show,startNewDay,makeLegacy,openMenu,closeMenu};");
 const G = globalThis.G;
 
 const problems = {};
@@ -71,6 +71,26 @@ for (let r = 0; r < RUNS; r++) {
     } catch (e) { flag("CRASH during random play: " + e.message + " @ " + G.state.sceneId); break; }
   }
 }
+
+// 3. A brand-new player: intro -> room -> sleep -> next morning -> room
+const press = (txt) => {
+  const b = els.choices.children.find((c) => c.innerHTML.toLowerCase().indexOf(txt.toLowerCase()) > -1 && !c.disabled);
+  if (!b) throw new Error('no button "' + txt + '" among: ' + els.choices.children.map((c) => c.innerHTML.replace(/<[^>]+>/g, "")).join(" | "));
+  b.onclick();
+};
+try {
+  G.state = G.freshState(); G.show();
+  if (G.state.sceneId !== "intro") flag("NEW PLAYER does not start on the intro");
+  press("Look around"); if (G.state.sceneId !== "room") flag("INTRO does not lead to the room");
+  press("Sleep");
+  if (!G.state.dayOver) flag("SLEEP did not end the day");
+  G.startNewDay(1); G.show();
+  if (G.state.sceneId !== "morning") flag("NEXT DAY does not start with the morning scene");
+  press("Eat it"); press("Get up");
+  if (G.state.sceneId !== "room") flag("MORNING does not lead back to the room");
+} catch (e) { flag("NEW PLAYER FLOW CRASH: " + e.message); }
+
+try { G.openMenu(); G.closeMenu(); } catch (e) { flag("MENU CRASH: " + e.message); }
 
 console.log("Rendered " + renders + " screens, clicked " + clicks + " buttons, played " + RUNS + " random games.");
 const keys = Object.keys(problems);
