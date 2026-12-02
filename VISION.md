@@ -53,7 +53,7 @@ Right now players read a story and collect things. They don't yet *make the plac
 ## Next steps, roughly in order
 
 1. **Make the room yours.** *(Built.)* Keepsakes show on the pin, the sill and the shelf, and Ivy notices. Next: more things to display, and the room changing with the seasons.
-2. **Living history.** Rare shared world events, chosen by date, each added to a permanent history of Somewhere, so a missed day is never a lost one.
+2. **Living history.** *(Built.)* Rare shared days, chosen by date, are written in a ledger on the shelf, including days nobody saw. Next: more rare days, and rare days that change something small in the world.
 3. **A collective mystery that stays unexplained.** Clues about S. are split across players, and sharing slips lets them trade pieces.
 4. **Characters who change slowly** (Ivy, the Cart Man, the bird), shaped by what players have done.
 5. **A third door (Day 21)** and more book-worlds from works published before 1928 (Alice, Dracula, Wuthering Heights and others). Every book you live in leaves a volume on your shelf and a mark in your room.
