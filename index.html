@@ -38,15 +38,23 @@ a:focus-visible,button:focus-visible{outline:2px solid #c9b27a;outline-offset:2p
 <body>
 <div id="start-screen">
   <h1>SOMEWHERE</h1>
-  <p>A quiet text game.<br>Three actions a day.<br>It remembers.<br><br><span style="font-size:15px">You wake in a room that isn't yours.<br>Stay a while.</span></p>
-  <button class="choice" onclick="beginGame()">Begin</button>
+  <p id="start-text">A quiet text game.<br>Three actions a day.<br>It remembers.<br><br><span style="font-size:15px">You wake in a room that isn't yours.<br>Stay a while.</span></p>
+  <button class="choice" id="start-btn" onclick="beginGame()">Begin</button>
   <a href="javascript:void(0)" onclick="toggleHow()">How to play</a>
-  <p id="how" style="display:none;font-size:15px;max-width:360px;margin:20px 0 0">Tap an option to choose it. Options marked "look" are free. Options marked "do" cost one of your three actions for the day. When they run out, rest, and come back tomorrow. The story remembers what you did.<br><br>Somewhere is slow on purpose. New places and people open up over the first days, so you never need to see everything at once.<br><br>On iPhone, tap Share, then "Add to Home Screen", so your story stays safe if you take a break.</p>
+  <p id="how" style="display:none;font-size:15px;max-width:360px;margin:20px 0 0">Tap an option to choose it. Options marked "look" are free. Options marked "do" cost one of your three actions for the day. When they run out, <strong>sleep until tomorrow</strong> to continue the story. The story remembers what you did.<br><br>Somewhere is slow on purpose. New places and people open up over the first days, so you never need to see everything at once.<br><br>On iPhone, tap Share, then "Add to Home Screen", so your story stays safe if you take a break.</p>
 </div>
 <div id="game-ui" style="display:none">
+  <a href="javascript:void(0)" id="menu-link" aria-label="Pause menu" onclick="openMenu()" style="float:right;font-size:13px;color:#8c8c8c;border-bottom:1px dotted #8c8c8c;text-decoration:none">Menu</a>
   <p id="actions"></p><p id="text" aria-live="polite"></p><div id="choices"></div>
 </div>
+<div id="menu" style="display:none">
+  <h2 style="font-weight:normal;letter-spacing:2px;margin-bottom:4px">SOMEWHERE</h2>
+  <p class="tag" id="menu-day" style="font-size:15px"></p>
+  <p id="menu-how" style="font-size:16px"></p>
+  <button class="choice" onclick="closeMenu()">Back to the game</button>
+</div>
 <div id="support" style="display:none">
+  <a href="javascript:void(0)" onclick="openMenu()">How to play</a>
   <a href="https://myhappr.com/somewheregame" target="_blank">Become a Founder</a>
   <a href="javascript:void(0)" onclick="cycleTextSize()">Text size</a>
   <a id="fb" href="#" target="_blank" style="display:none">Leave a review</a>
@@ -62,6 +70,27 @@ a:focus-visible,button:focus-visible{outline:2px solid #c9b27a;outline-offset:2p
 </div>
 
 <script>
+window.addEventListener("error", function (e) {
+  try {
+    const d = document.createElement("div");
+    d.style.cssText = "margin-top:30px;font-size:12px;color:#c9b27a;text-align:center";
+    d.textContent = "Something went wrong (" + (e.message || "error") + ", line " + e.lineno + "). A screenshot of this helps.";
+    document.body.appendChild(d);
+  } catch (x) {}
+});
+window.addEventListener("DOMContentLoaded", function () {
+  try {
+    const saved = localStorage.getItem("somewhere_save");
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed && parsed.day > 1) {
+        document.getElementById("start-btn").textContent = "Continue";
+        document.getElementById("start-text").innerHTML = "You've been here before.<br>It remembers.<br><br><span style='font-size:15px'>Currently on Day " + parsed.day + ".</span>";
+      }
+    }
+  } catch (e) {}
+});
+
 // Where players can rate and review the game. The link is hidden when the game is already running on itch.io.
 const FEEDBACK_URL = "https://dwaays.itch.io/somewhere";
 const founders = ["Daniel Botchway", "S.", "The one who fed the bird"];
@@ -338,6 +367,17 @@ function cycleTextSize() {
   try { localStorage.setItem("somewhere_text", String((textSizeIndex() + 1) % TEXT_SIZES.length)); } catch (e) {}
   applyTextSize();
 }
+function openMenu() {
+  document.getElementById("menu-how").innerHTML = document.getElementById("how").innerHTML;
+  document.getElementById("menu-day").textContent = "Paused. Your place is saved. You are on Day " + state.day + ".";
+  document.getElementById("game-ui").style.display = "none";
+  document.getElementById("menu").style.display = "block";
+  window.scrollTo(0, 0);
+}
+function closeMenu() {
+  document.getElementById("menu").style.display = "none";
+  document.getElementById("game-ui").style.display = "block";
+}
 function toggleHow() { const h = document.getElementById("how"); h.style.display = h.style.display === "none" ? "block" : "none"; }
 if (document.documentElement) applyTextSize();
 
@@ -378,9 +418,12 @@ function recordEnding(id) { state.endings = state.endings || []; if (state.endin
 function startNewCycle() {
   const L = parseLegacy(makeLegacy());
   if (L) L.self = true;
+  const pastCoat = !!state.flags.coatGiven, pastStone = !!(state.flags.stoleStone || state.flags.hasStoneHidden || state.flags.droppedStone);
   const keep = { inherited: (state.inherited || []).concat(L ? [L] : []).slice(-5), myTraces: state.myTraces || [], endings: state.endings || [], kept: state.kept || [], cycle: (state.cycle || 1) + 1, devOffset: state.devOffset };
   state = Object.assign(freshState(), keep);
   state.flags.hasInherited = true; state.flags.introSeen = true; state.sceneId = "room";
+  if (pastCoat) state.flags.cartHasCoat = true;
+  if (pastStone) state.flags.ivyStonesMissing = true;
   rollWeather(); rollDailyEvent();
   save();
 }
@@ -612,7 +655,7 @@ const Y = (flags, j, dayKey) => ({ onAction: function () { flags.forEach(functio
 
 const scenes = {
   intro: {
-    text: "You don't remember arriving. You woke on a bed frame with no mattress, in a room that isn't yours, and the light through the window says it is already the middle of something.\n\nA lamp burns in a window across the yard. Someone has been here before you and left a few things behind. On the crooked shelf there is a blank journal with your name on it. It keeps track of what you wonder about.\n\nNothing here is in a hurry. You get three actions a day, and the rest of the world waits for you. New places and people open up as the days pass, so you never need to see everything at once.",
+    text: "You don't remember arriving. You woke on a bed frame with no mattress, in a room that isn't yours, and the light through the window says it is already the middle of something.\n\nA lamp burns in a window across the yard. Someone has been here before you and left a few things behind. On the crooked shelf there is a blank journal with your name on it. It keeps track of what you wonder about.\n\nNothing here is in a hurry. You get three actions a day. When you run out of actions, sleep to move to the next day. New places and people open up as the days pass, so you never need to see everything at once.",
     choices: [C("Look around", "room", true, null, { setFlag: "introSeen" })]
   },
   room: {
@@ -908,6 +951,7 @@ const scenes = {
     getText: function () {
       let t = "A man is standing by the leaning tree. ";
       if (state.weather === "fog") t += "You didn't see him until you were right next to him. ";
+      if (state.flags.cartHasCoat) t += "He is wearing a coat that looks exactly like yours, but older. It takes you a moment to understand that it is yours, from before. ";
       t += "He has a wooden cart, but there's no horse. The cart is filled with things that look like they belong to other people.";
       if (state.day > 20) t += " The man nods at you. He recognizes you now.";
       if (state.flags.sawNote) t += " You remember the note under the mattress. *Don't trust the man with the cart.*";
@@ -1025,7 +1069,7 @@ const scenes = {
   ivy_cart: { text: "\"The man with the cart keeps what people leave behind. He doesn't steal. He just... waits. Don't give him anything you want back.\"", choices: [back("ivy")] },
   ivy_stones: { text: "\"One for every year I've been here,\" Ivy says. \"Or every year I've been waiting. I forget which.\" She touches one. \"They don't get heavier. They just get older.\"", choices: [back("ivy")] },
   ivy_room: { text: "\"That picture was of the last person who had your room. They left it behind. People leave things behind here. That's the whole point of the place.\"", choices: [back("ivy")] },
-  ivy_house: { text: "A single chair by a cold fireplace. On the mantelpiece, a row of smooth grey stones. There are twelve of them. The room smells like old smoke and rain.", choices: [C("Take one of the stones", "ivy_house_take", false, undefined, { requiresFlag: "metIvy" }), back("ivy")] },
+  ivy_house: { getText: function () { return "A single chair by a cold fireplace. On the mantelpiece, a row of smooth grey stones. There are " + (state.flags.ivyStonesMissing ? "only eleven of them, and Ivy has not said a word about the missing one. " : "twelve of them. ") + "The room smells like old smoke and rain."; }, choices: [C("Take one of the stones", "ivy_house_take", false, undefined, { requiresFlag: "metIvy" }), back("ivy")] },
   ivy_house_take: { text: "You put a smooth grey stone in your pocket. It is heavier than it looks. When you look back, Ivy is watching you. She doesn't stop you.", choices: [C("Go back", "ivy", true, null, { setFlag: "stoleStone", onAction: function () { writeJournal("I stole a grey stone from Ivy's mantelpiece. She watched me do it."); } })] },
   morning: {
     getText: function () {
@@ -1231,7 +1275,11 @@ const scenes = {
       if (state.flags.cardDay === state.day) t += "\n\nCopied. Paste it anywhere you like:\n\n" + cardText();
       return t;
     },
-    choices: [C("Copy today's card", "day_end", true, "share", { onAction: copyCard })]
+    choices: [
+      C("Read your journal", "journal", true, "read"),
+      C("Look at your keepsakes", "keepsakes", true, "look", { requiresFlag: "hasKept" }),
+      C("Copy today's card", "day_end", true, "share", { onAction: copyCard })
+    ]
   }
 };
 
@@ -1357,7 +1405,7 @@ function show() {
     if (isOpen) list.forEach(function (it) { box.appendChild(it.button); });
   });
 
-  if (canSleep && (out || state.sceneId === "room")) sleepButton("Go to sleep");
+  if (canSleep && (out || state.sceneId === "room")) sleepButton("Sleep until tomorrow");
 }
 </script>
 </body>
