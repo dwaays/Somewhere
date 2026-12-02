@@ -83,6 +83,8 @@ try {
   if (G.state.sceneId !== "intro") flag("NEW PLAYER does not start on the intro");
   press("Look around"); if (G.state.sceneId !== "room") flag("INTRO does not lead to the room");
   press("Sleep");
+  if (G.state.sceneId !== "sleep_confirm") flag("SLEEP with actions left does not ask first");
+  press("Sleep until tomorrow");
   if (!G.state.dayOver) flag("SLEEP did not end the day");
   G.startNewDay(1); G.show();
   if (G.state.sceneId !== "morning") flag("NEXT DAY does not start with the morning scene");
