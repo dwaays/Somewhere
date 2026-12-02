@@ -444,15 +444,17 @@ const KEEPSAKES = {
   hallkey: "A small brass key from the empty hook in the hall.",
   map: "A folded map of the yard. On the back: \"The wall is not the edge.\"",
   ywbook: "A yellow book. Its color has stayed on your fingers.",
-  jhbook: "A book the color of fog. You would rather not open it again."
+  jhbook: "A book the color of fog. You would rather not open it again.",
+  letters: "A bundle of letters from W., in careful handwriting, tied with thread."
 };
-const KEEP_RULES = { feather: ["foundFeather", "featherTaken"], coin: ["hasCoin", "droppedCoin"], key: ["hasKey"], stone: ["stoleStone", "hasStoneHidden", "droppedStone"], compass: ["hasCompass"], musicbox: ["hasMusicBox"], flowers: ["hasFlowers"], book: ["hasBook"], seeds: ["hasSeeds", "gardenPlanted"], photo: ["openedDrawer"], note1: ["sawNote"], note2: ["note2"], hallkey: ["hasHallKey"], map: ["hasMap"], ywbook: ["ywDone"], jhbook: ["jhDone"] };
+const KEEP_RULES = { feather: ["foundFeather", "featherTaken"], coin: ["hasCoin", "droppedCoin"], key: ["hasKey"], stone: ["stoleStone", "hasStoneHidden", "droppedStone"], compass: ["hasCompass"], musicbox: ["hasMusicBox"], flowers: ["hasFlowers"], book: ["hasBook"], seeds: ["hasSeeds", "gardenPlanted"], photo: ["openedDrawer"], note1: ["sawNote"], note2: ["note2"], hallkey: ["hasHallKey"], map: ["hasMap"], ywbook: ["ywDone"], jhbook: ["jhDone"], letters: ["hasLetter"] };
 function syncKept() {
   state.kept = state.kept || [];
   Object.keys(KEEP_RULES).forEach(function (k) {
     if (state.kept.indexOf(k) < 0 && KEEP_RULES[k].some(function (f) { return state.flags[f]; })) state.kept.push(k);
   });
   if (state.kept.length) state.flags.hasKept = true;
+  state.flags.letterReady = letterAvailable();
 }
 function eventAt(wd) { return ["raven", "storm", "gift", "silent_bird", "none"][Math.floor(dayRandAt(wd, 2) * 5)]; }
 function awayNews() {
@@ -469,15 +471,15 @@ function awayNews() {
   return t;
 }
 // Make the room yours: show things on the pin, the windowsill and the shelf. Each cycle starts bare.
-const OWN_RULES = { feather: ["foundFeather"], coin: ["hasCoin"], key: ["hasKey"], stone: ["stoleStone"], compass: ["hasCompass"], musicbox: ["hasMusicBox"], flowers: ["hasFlowers"], book: ["hasBook"], photo: ["openedDrawer"], note1: ["sawNote"], note2: ["note2"], hallkey: ["hasHallKey"], map: ["hasMap"], ywbook: ["ywDone"], jhbook: ["jhDone"] };
+const OWN_RULES = { feather: ["foundFeather"], coin: ["hasCoin"], key: ["hasKey"], stone: ["stoleStone"], compass: ["hasCompass"], musicbox: ["hasMusicBox"], flowers: ["hasFlowers"], book: ["hasBook"], photo: ["openedDrawer"], note1: ["sawNote"], note2: ["note2"], hallkey: ["hasHallKey"], map: ["hasMap"], ywbook: ["ywDone"], jhbook: ["jhDone"], letters: ["hasLetter"] };
 const SPOTS = ["pin", "sill", "shelf"];
 const SPOT_ITEMS = {
   pin: ["photo", "map", "note1", "note2", "compass", "key", "hallkey"],
   sill: ["musicbox", "flowers", "feather", "coin", "stone"],
-  shelf: ["book", "ywbook", "jhbook", "musicbox", "stone", "feather", "flowers"]
+  shelf: ["book", "ywbook", "jhbook", "letters", "musicbox", "stone", "feather", "flowers"]
 };
 const SPOT_NAMES = { pin: "the pin", sill: "the windowsill", shelf: "the shelf" };
-const ITEM_NAMES = { feather: "the grey feather", coin: "the tarnished coin", key: "the iron key", stone: "the grey stone", compass: "the brass compass", musicbox: "the music box", flowers: "the dried flowers", book: "the borrowed book", photo: "the photograph", note1: "S.'s note", note2: "S.'s second note", hallkey: "the small brass key", map: "the map", ywbook: "the yellow book", jhbook: "the fog-colored book" };
+const ITEM_NAMES = { feather: "the grey feather", coin: "the tarnished coin", key: "the iron key", stone: "the grey stone", compass: "the brass compass", musicbox: "the music box", flowers: "the dried flowers", book: "the borrowed book", photo: "the photograph", note1: "S.'s note", note2: "S.'s second note", hallkey: "the small brass key", map: "the map", ywbook: "the yellow book", jhbook: "the fog-colored book", letters: "the letters" };
 const DISPLAY_TEXT = {
   pin: {
     photo: "The photograph of the straight tree hangs from the pin where a picture used to be.",
@@ -502,7 +504,8 @@ const DISPLAY_TEXT = {
     musicbox: "The music box sits on the shelf, between the old book and the wall.",
     stone: "A grey stone sits on the shelf, holding the old book upright.",
     feather: "A grey feather is tucked behind the old book.",
-    flowers: "Dried flowers lean against the shelf."
+    flowers: "Dried flowers lean against the shelf.",
+    letters: "A small bundle of letters, tied with thread, sits on the shelf."
   }
 };
 const IVY_SEES = {
@@ -608,6 +611,7 @@ const WONDERS = [
   ["Who is S.?", function () { return state.flags.sawNote; }, function () { return state.flags.knowsS; }],
   ["Why does the bird know my name?", function () { return state.flags.birdFed; }, function () { return state.flags.heardName; }],
   ["What is behind the stone wall?", function () { return state.day >= 2; }, function () { return state.flags.endingSeen; }],
+  ["Who writes the letters?", function () { return state.flags.hasLetter; }, function () { return (state.flags.letterN || 0) >= LETTERS.length; }],
   ["What is the well humming?", function () { return state.visits && state.visits.well; }, function () { return state.flags.endingSeen; }]
 ];
 function wonderings() { return WONDERS.filter(function (w) { return w[1]() && !w[2](); }).map(function (w) { return w[0]; }); }
@@ -663,6 +667,52 @@ function ledgerText() {
   }
   return "A thin ledger lies under the old book. Whoever keeps it writes down only the days that did not behave.\n\n" +
     (lines.length ? lines.join("\n") + "\n\nThe older pages are too faded to read." : "The pages are blank for as far as you can read.");
+}
+// Letters from the other side of the wall: a slow, gentle correspondence answered with fixed phrases.
+// Letters wait if you are away, so none are ever missed. The tone of your replies shapes the next letter.
+const LETTERS = [
+  { day: 9,
+    t: "To whoever has the room now,\n\nI don't know if this will reach you. I slid it into the crack where the wall is warm. I was told someone new had come to the house. The last one used to hum at night, badly, and I miss it more than I should.\n\nIf you can read this, you could leave a candle at the foot of the wall. Or write back in whatever way you like. I will not mind either way.\n\n— W.",
+    rw: "Write back: Hello. I'm here, and I can read you.", rc: "Write back: Who are you, and where is here?" },
+  { day: 13,
+    w: "You wrote back. I have read it more times than I will admit. It is strange how a few words can make a whole wall feel thinner.\n\nOn my side the wall has a window and no door. I have been looking through it for a very long time. The light is always the color you get just before something is about to be said.\n\nTell me about your room. What can you see from your window?\n\n— W.",
+    c: "You asked who I am. That is a fair question, and a careful one, and I am glad you asked it.\n\nI am someone on the other side. The wall has a window on my side and no door. I have been looking through it for a long time, and the light is always the color you get just before something is about to be said.\n\nTell me about your room, if you like. What can you see from yours?\n\n— W.",
+    rw: "Tell her about the tree, the lamp and the bird.", rc: "Tell her only that it has one window." },
+  { day: 17,
+    w: "A bird that knows your name, and a lamp across the yard. You make it sound like a place worth staying. I had forgotten that places could sound like that from the inside.\n\nI will tell you something I have not told anyone. I came here looking for someone. He walked past the wall a long time ago, and I followed, and the wall closed behind me. I do not think I am angry anymore. I think I am only tired, in a kind way.\n\n— W.",
+    c: "One window is enough to be going on with. Thank you for telling me anything at all.\n\nI will tell you something in return, since you were careful with me. I came here looking for someone. He walked past the wall a long time ago, and I followed, and the wall closed behind me. I am not angry anymore. I am only tired, in a kind way.\n\n— W.",
+    rw: "Tell her you don't mind waiting with her.", rc: "Ask her what she will do if she finds him." },
+  { day: 21,
+    w: "Waiting with someone is different from waiting alone. I did not know that. The days have started to have edges again.\n\nI should be honest, because you have been. I do not know if I will still be here when the wall opens. Things on this side wear thin. If I stop writing, please know it was not because I wanted to.\n\n— W.",
+    c: "That is a good question, and I do not have an answer. If I find him, I think I will ask whether it was worth it. If I do not, I think I will have the asking anyway.\n\nI should be honest, because you were careful with me. I do not know if I will still be here when the wall opens. Things on this side wear thin. If I stop writing, it will not be because I wanted to.\n\n— W.",
+    rw: "Tell her you will keep a candle lit.", rc: "Tell her you will keep her letters safe." },
+  { day: 24,
+    w: "The candle shows through the crack at night. Very faint. Very yours. I sit with it until it goes out, and then I sit a little longer.\n\nI have started to forget what S. looked like. I remember what he sounded like, walking away. That is a strange thing to keep.\n\n— W.",
+    c: "I keep the letters too. I read them in order, then out of order, to see if they change. They do, a little, each time.\n\nI have started to forget what S. looked like. I remember what he sounded like, walking away. That is a strange thing to keep.\n\n— W.",
+    rw: "Tell her it is all right to forget.", rc: "Tell her you will remember for both of you." },
+  { day: 28,
+    w: "This will be the last one I can slide through. The crack is closing, and I am glad I spent it on you.\n\nWhen the wall opens, do not look for me. Look for whatever you were looking for before you arrived. I was only ever a window, and you were kind to look through me.\n\nThank you for the candle. Thank you for the room, and the bird, and the name it knows.\n\n— W.",
+    c: "This will be the last one I can slide through. The crack is closing, and I am glad I spent it on someone careful.\n\nWhen the wall opens, do not look for me. Look for whatever you were looking for before you arrived. I was only ever a window.\n\nThank you for the letters. I kept every one.\n\n— W.",
+    rw: "Write: Thank you for being someone I could write to.", rc: "Write: Goodbye, W." }
+];
+function letterAvailable() { const n = state.flags.letterN || 0; return n < LETTERS.length && state.day >= LETTERS[n].day; }
+function letterText() {
+  const n = state.flags.letterN || 0, L = LETTERS[n];
+  if (!L) return "There are no more letters. The crack in the wall has closed.";
+  return L.t || (state.flags.letterTone === "careful" ? L.c : L.w);
+}
+function answerLetter(tone) {
+  const f = state.flags;
+  f.letterN = (f.letterN || 0) + 1; f.letterTone = tone; f.hasLetter = true;
+  if (tone === "warm") f.letterWarm = (f.letterWarm || 0) + 1;
+  writeJournal(tone === "warm" ? "I answered W.'s letter warmly." : "I answered W.'s letter carefully.");
+}
+function letterEnding() {
+  const f = state.flags;
+  if ((f.letterN || 0) < LETTERS.length) return "";
+  return (f.letterWarm || 0) >= 3
+    ? "\n\nEvery night you leave a candle at the foot of the wall. Every morning there is a folded paper in the crack. You never meet. It is enough, and it is not enough, and you keep the candle lit anyway."
+    : "\n\nThe letters stopped, politely, the way a conversation does when both people are careful. You keep the last one in your pocket and sometimes read it standing at the wall.";
 }
 function getSeason() {
   const d = (((worldDay() % 28) + 28) % 28) + 1;
@@ -733,6 +783,7 @@ const scenes = {
       if (f.jhMark === "hyde") t += jAge < 10 ? "\n\nYour journal has a line in handwriting that is almost yours, but leans the wrong way." : jAge < 24 ? "\n\nThe line in your journal has stopped leaning. It could almost be yours." : "";
       if (f.jhMark === "knock") t += jAge < 10 ? "\n\nSomeone knocked twice on the door in the night. When you open it, the step is empty and slightly wet." : jAge < 24 ? "\n\nThe knocking has stopped. The step stays dry now." : "";
       if (state.day >= 5 && !f.note2) t += "\n\nA folded paper lies on the floor, just inside the door.";
+      if (f.letterReady) t += "\n\nAnother folded paper has been slid under the door, in handwriting you don't know.";
       if (state.day >= 30 && !f.endingSeen) t += "\n\nSomething is different about the stone wall today. You can feel it from here.";
       if (f.endingSeen && f.endingId === 0) t += "\n\nThe room has stopped feeling borrowed.";
       if (f.endingSeen && f.endingId === 1) t += "\n\nThe room is quieter than before, the way a place is quiet when it has stopped waiting.";
@@ -759,6 +810,7 @@ const scenes = {
       C("Go out to the yard", "yard", true, null),
       C("Open the narrow door", "hall", true, null, { requiresDay: 7, teaser: "A narrow door beside the window is painted shut." }),
       C("Read the note under the door", "note2", true, "read", { requiresDay: 5, hideIfFlag: "note2" }),
+      C("Read the new letter", "letter", true, "read", { requiresFlag: "letterReady" }),
       C("Walk to the wall at the edge of the yard", "ending_gate", true, "do", { requiresDay: 30 })
     ]
   },
@@ -1171,8 +1223,8 @@ const scenes = {
   ending_stay: {
     getText: function () {
       const f = state.flags;
-      if ((f.gardenGrowth || 0) >= 3 && !f.gardenDead) return "You stay. In the yard, the pale blue flower has bloomed, and the tree leans a little less than yesterday. Ivy's lamp is lit. The bird is on your shoulder before you reach the door.\n\nSomeone has to keep this place. It turns out you want to.\n\nENDING: The Keeper";
-      return "You stay. The room is still yours. The tree still leans, the wall still keeps its names, and Ivy's lamp burns a little longer each night.\n\nSomeone has to stay. Somewhere will remember you.\n\nENDING: The Stayer";
+      if ((f.gardenGrowth || 0) >= 3 && !f.gardenDead) return "You stay. In the yard, the pale blue flower has bloomed, and the tree leans a little less than yesterday. Ivy's lamp is lit. The bird is on your shoulder before you reach the door.\n\nSomeone has to keep this place. It turns out you want to." + letterEnding() + "\n\nENDING: The Keeper";
+      return "You stay. The room is still yours. The tree still leans, the wall still keeps its names, and Ivy's lamp burns a little longer each night.\n\nSomeone has to stay. Somewhere will remember you." + letterEnding() + "\n\nENDING: The Stayer";
     },
     choices: [C("Return to the room", "room", true, null, Object.assign({ setFlag: "endingSeen" }, { onAction: function () { const f = state.flags; f.endingId = ((f.gardenGrowth || 0) >= 3 && !f.gardenDead) ? 0 : 1; recordEnding(f.endingId); writeJournal("I chose to stay in Somewhere."); } }))]
   },
@@ -1326,6 +1378,17 @@ const scenes = {
     ]
   },
   ledger: { getText: function () { return ledgerText(); }, choices: [C("Close the ledger", "bookshelf", true, null)] },
+  letter: {
+    getText: function () { return letterText(); },
+    choices: function () {
+      const L = LETTERS[state.flags.letterN || 0];
+      if (!L) return [C("Fold it away", "room", true, null)];
+      return [
+        C(L.rw, "room", true, null, { onAction: function () { answerLetter("warm"); } }),
+        C(L.rc, "room", true, null, { onAction: function () { answerLetter("careful"); } })
+      ];
+    }
+  },
   new_day: { text: "The light is different. You are awake.", choices: [C("Get up", "room", true, null)] },
   day_end: {
     getText: function () {
