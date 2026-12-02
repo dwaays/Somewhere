@@ -27,7 +27,7 @@ const checkScreen = (where) => {
 };
 
 // 1. Every scene, in several states, with every button clicked once
-const FLAGS = ["metIvy", "birdFed", "hasKey", "openedDrawer", "hasCompass", "compassWall", "coatGiven", "hasMusicBox", "hasBread", "stoleStone", "hasStoneHidden", "foundFeather", "hasCoin", "hasSeeds", "gardenPlanted", "ywS1", "ywS2", "ywDone", "jhS1", "jhS2", "jhDone", "jhOpen", "ywTear", "endingSeen", "hasBook", "note2", "hasFlowers", "knowsS", "heardName", "sawNote", "hasInherited", "hasHallKey", "hasMap"];
+const FLAGS = ["metIvy", "birdFed", "hasKey", "openedDrawer", "hasCompass", "compassWall", "coatGiven", "hasMusicBox", "hasBread", "stoleStone", "hasStoneHidden", "foundFeather", "hasCoin", "hasSeeds", "gardenPlanted", "ywS1", "ywS2", "ywDone", "jhS1", "jhS2", "jhDone", "jhOpen", "ywTear", "endingSeen", "hasBook", "note2", "hasFlowers", "knowsS", "heardName", "sawNote", "hasInherited", "hasHallKey", "hasMap", "hasLetter", "letterReady"];
 let renders = 0, clicks = 0;
 for (const id of Object.keys(G.scenes)) {
   for (const mode of [0, 1, 2]) {
@@ -91,6 +91,20 @@ try {
   press("Eat it"); press("Get up");
   if (G.state.sceneId !== "room") flag("MORNING does not lead back to the room");
 } catch (e) { flag("NEW PLAYER FLOW CRASH: " + e.message); }
+
+try {
+  const sl = G.freshState(); sl.flags.introSeen = true; sl.day = 9; sl.sceneId = "room"; G.state = sl; G.show();
+  press("Read the new letter"); if (G.state.sceneId !== "letter") flag("LETTER not reachable on day 9");
+  press("Hello"); if ((G.state.flags.letterN || 0) !== 1) flag("LETTER reply did not count");
+  G.state.day = 13; G.show(); press("Read the new letter"); press("tree");
+  G.state.day = 17; G.show(); press("Read the new letter"); press("waiting");
+  G.state.day = 21; G.show(); press("Read the new letter"); press("candle");
+  G.state.day = 24; G.show(); press("Read the new letter"); press("forget");
+  G.state.day = 28; G.show(); press("Read the new letter"); press("Thank you");
+  if (G.state.flags.letterN !== 6) flag("LETTERS: expected 6 answered, got " + G.state.flags.letterN);
+  G.state.sceneId = "room"; G.show();
+  if (els.choices.children.some((c) => c.innerHTML.indexOf("new letter") > -1)) flag("LETTER offered again after the last one");
+} catch (e) { flag("LETTER FLOW CRASH: " + e.message); }
 
 try { G.openMenu(); G.closeMenu(); } catch (e) { flag("MENU CRASH: " + e.message); }
 
