@@ -31,6 +31,10 @@ If you are reading this because the original author is no longer around: the gam
 
 A keepsake can also be shown in the room: add it to `OWN_RULES`, `SPOT_ITEMS`, `ITEM_NAMES` and `DISPLAY_TEXT`. Every book-world should leave a volume on the shelf (see `ywbook` and `jhbook`).
 
+### Adding a rare day
+
+Add an object to `RARE` with a `name`, a `now` line (shown that morning), an `away` phrase (for players who were away) and a `ledger` line (the permanent record). Rare days come from the calendar, so every player sees the same ones, and the ledger on the shelf shows past ones.
+
 ### Adding a scene
 
 ```js
