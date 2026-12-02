@@ -35,6 +35,10 @@ A keepsake can also be shown in the room: add it to `OWN_RULES`, `SPOT_ITEMS`, `
 
 Add an object to `RARE` with a `name`, a `now` line (shown that morning), an `away` phrase (for players who were away) and a `ledger` line (the permanent record). Rare days come from the calendar, so every player sees the same ones, and the ledger on the shelf shows past ones.
 
+### Adding a letter
+
+Add an object to `LETTERS` with a `day`, the text (`t` for one version, or `w` and `c` for warm and careful versions), and two short replies (`rw`, `rc`). Letters wait for the player, so none are missed.
+
 ### Adding a scene
 
 ```js
