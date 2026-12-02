@@ -14,7 +14,7 @@ const store = {};
 global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
 global.window = global; global.addEventListener = () => {}; global.scrollTo = () => {}; global.navigator = {}; global.setInterval = () => {}; global.location = { reload() {}, search: "" };
 global.alert = () => {}; global.confirm = () => true; let promptValue = null; global.prompt = () => promptValue;
-eval(m[1] + ";globalThis.G={scenes,get state(){return state},set state(v){state=v},freshState,show,startNewDay,makeLegacy,openMenu,closeMenu};");
+eval(m[1] + ";globalThis.G={scenes,get state(){return state},set state(v){state=v},freshState,show,startNewDay,makeLegacy,openMenu,closeMenu,rareAt};");
 const G = globalThis.G;
 
 const problems = {};
@@ -93,6 +93,12 @@ try {
 } catch (e) { flag("NEW PLAYER FLOW CRASH: " + e.message); }
 
 try { G.openMenu(); G.closeMenu(); } catch (e) { flag("MENU CRASH: " + e.message); }
+
+try {
+  let rare = 0;
+  for (let wd = 0; wd < 365; wd++) { const a = G.rareAt(wd), b = G.rareAt(wd); if (!!a !== !!b) flag("RARE DAY not repeatable"); if (a) rare++; }
+  if (rare < 12 || rare > 60) flag("RARE DAYS per year out of range: " + rare);
+} catch (e) { flag("RARE CRASH: " + e.message); }
 
 console.log("Rendered " + renders + " screens, clicked " + clicks + " buttons, played " + RUNS + " random games.");
 const keys = Object.keys(problems);
