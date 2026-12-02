@@ -41,7 +41,7 @@ a:focus-visible,button:focus-visible{outline:2px solid #c9b27a;outline-offset:2p
   <p id="start-text">A quiet text game.<br>Three actions a day.<br>It remembers.<br><br><span style="font-size:15px">You wake in a room that isn't yours.<br>Stay a while.</span></p>
   <button class="choice" id="start-btn" onclick="beginGame()">Begin</button>
   <a href="javascript:void(0)" onclick="toggleHow()">How to play</a>
-  <p id="how" style="display:none;font-size:15px;max-width:360px;margin:20px 0 0">Tap an option to choose it. Options marked "look" are free. Options marked "do" cost one of your three actions for the day. When they run out, <strong>sleep until tomorrow</strong> to continue the story. The story remembers what you did.<br><br>Somewhere is slow on purpose. New places and people open up over the first days, so you never need to see everything at once.<br><br>On iPhone, tap Share, then "Add to Home Screen", so your story stays safe if you take a break.</p>
+  <p id="how" style="display:none;font-size:15px;max-width:360px;margin:20px 0 0">Tap an option to choose it. Options marked "look" are free. Options marked "do" cost one of your three actions for the day. When they run out, <strong>sleep until tomorrow</strong> to continue the story. A new day begins at midnight on your device. The story remembers what you did.<br><br>Somewhere is slow on purpose. New places and people open up over the first days, so you never need to see everything at once.<br><br>On iPhone, tap Share, then "Add to Home Screen", so your story stays safe if you take a break.</p>
 </div>
 <div id="game-ui" style="display:none">
   <a href="javascript:void(0)" id="menu-link" aria-label="Pause menu" onclick="openMenu()" style="float:right;font-size:13px;color:#8c8c8c;border-bottom:1px dotted #8c8c8c;text-decoration:none">Menu</a>
@@ -610,6 +610,33 @@ const WONDERS = [
 ];
 function wonderings() { return WONDERS.filter(function (w) { return w[1]() && !w[2](); }).map(function (w) { return w[0]; }); }
 function journalWonders() { const w = wonderings(); return w.length ? "\n\nThings I wonder about:\n" + w.slice(0, 3).map(function (x) { return "\u2022 " + x; }).join("\n") : ""; }
+// After sleeping: a hint of what tomorrow may bring, and when it starts
+const TOMORROW = {
+  2: "Tomorrow, the weeds at the edge of the yard may thin enough to show what is hidden there.",
+  3: "Tomorrow, the mud on the path past the well may have dried.",
+  5: "Tomorrow, something may be slid under your door.",
+  6: "Tomorrow, the books in the ruined library may feel lighter.",
+  7: "Tomorrow, the paint on the narrow door may finally crack.",
+  8: "Tomorrow, the man with the cart may ask you for something.",
+  12: "Tomorrow, Ivy may be ready to tell you more.",
+  14: "Tomorrow, the trunks in the hall may have shifted.",
+  16: "Tomorrow, the well may have something new to say.",
+  20: "Tomorrow, the compass may finally settle.",
+  25: "Tomorrow, the bird may have something to tell you.",
+  30: "Tomorrow, the wall may open."
+};
+const TOMORROW_IF = { 12: function () { return state.flags.metIvy; }, 20: function () { return state.flags.hasCompass; }, 25: function () { return state.flags.birdFed; } };
+function tomorrowHint() {
+  const d = state.day + 1;
+  if (!TOMORROW[d]) return "";
+  if (TOMORROW_IF[d] && !TOMORROW_IF[d]()) return "";
+  return TOMORROW[d];
+}
+function untilMidnight() {
+  const now = new Date(), next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+  const h = Math.ceil((next - now.getTime()) / 3600000);
+  return h <= 1 ? "less than an hour" : "about " + h + " hours";
+}
 function getSeason() {
   const d = (((worldDay() % 28) + 28) % 28) + 1;
   return d <= 7 ? "Spring" : d <= 14 ? "Summer" : d <= 21 ? "Autumn" : "Winter";
@@ -1263,15 +1290,24 @@ const scenes = {
   pick_pin: pickScene("pin"),
   pick_sill: pickScene("sill"),
   pick_shelf: pickScene("shelf"),
+  sleep_confirm: {
+    getText: function () { return "You still have " + state.actionsLeft + (state.actionsLeft === 1 ? " action" : " actions") + " left today. They don't carry over to tomorrow, so spend them if you want to."; },
+    choices: [
+      C("Sleep until tomorrow", function () { endDay(); const r = Math.random(); return r < 0.2 ? "night_wake" : r < 0.45 ? "dream" : "day_end"; }, true, null),
+      C("Keep going", "room", true, null)
+    ]
+  },
   new_day: { text: "The light is different. You are awake.", choices: [C("Get up", "room", true, null)] },
   day_end: {
     getText: function () {
       const sky = { rain: "rain", fog: "fog", clear: "clear sky" }[state.weather] || "sky", wd = worldDay();
       let t = dayHook();
-      const mine = state.history.filter(function (e) { return e.indexOf("Day " + state.day + ":") === 0; }).pop();
-      if (mine) t += "\n\nYour journal says: \"" + mine.replace(/^Day \d+: /, "") + "\"";
+      const today = state.history.filter(function (e) { return e.indexOf("Day " + state.day + ":") === 0; }).slice(-3);
+      if (today.length) t += "\n\nToday, your journal says:\n" + today.map(function (e) { return "\u2022 " + e.replace(/^Day \d+: /, ""); }).join("\n");
       t += "\n\n" + SKY_LINES[((wd % 3) + 3) % 3].replace("{sky}", sky) + " " + CLOSE_LINES[((wd % CLOSE_LINES.length) + CLOSE_LINES.length) % CLOSE_LINES.length];
       const wn = wonderings(); if (wn.length) t += "\n\nTonight you wonder: " + wn[((wd % wn.length) + wn.length) % wn.length];
+      const th = tomorrowHint(); if (th) t += "\n\n" + th;
+      t += "\n\nThe next day begins at midnight, in " + untilMidnight() + ".";
       if (state.flags.cardDay === state.day) t += "\n\nCopied. Paste it anywhere you like:\n\n" + cardText();
       return t;
     },
@@ -1284,7 +1320,7 @@ const scenes = {
 };
 
 const QUIET_SCENES = ["day_end", "journal", "bookshelf", "book_read_1", "book_read_2", "book_read_3", "book_read_4", "keepsakes", "pick_pin", "pick_sill", "pick_shelf"];
-const NO_SLEEP = ["intro", "new_day", "morning", "dream", "porch", "porch_sit", "day_end", "yw_1", "yw_2", "yw_3", "jh_1", "jh_2", "jh_3", "trace_menu", "ending_gate", "ending_stay", "ending_leave", "ending_loop", "ending_brick"];
+const NO_SLEEP = ["sleep_confirm", "intro", "new_day", "morning", "dream", "porch", "porch_sit", "day_end", "yw_1", "yw_2", "yw_3", "jh_1", "jh_2", "jh_3", "trace_menu", "ending_gate", "ending_stay", "ending_leave", "ending_loop", "ending_brick"];
 
 // Choice display: long lists fold into one button, and newly unlocked choices get a small "new" mark
 const GROUPS = { look: "Look around", talk: "Talk", read: "Read" };
@@ -1318,7 +1354,7 @@ function show() {
     const b = document.createElement("button");
     b.className = "choice";
     b.innerHTML = label + " <span class='tag'>ends the day</span>";
-    b.onclick = sleep;
+    b.onclick = function () { if (state.actionsLeft > 0) { state.sceneId = "sleep_confirm"; show(); } else sleep(); };
     box.appendChild(b);
   }
 
