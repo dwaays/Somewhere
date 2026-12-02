@@ -25,6 +25,8 @@ A guide for anyone changing `index.html`. Everything the game remembers lives in
 
 **Book-worlds:** The Yellow Wallpaper uses `ywS1`, `ywS2`, `ywDone`, `ywDay`, `ywMark` ("traced" or "peeled") and the choice flags `ywTrace`, `ywWindow`, `ywTear`, `ywWatch`. Jekyll and Hyde uses `jhS1`, `jhS2`, `jhDone`, `jhDay`, `jhMark` ("hyde" or "knock") and `jhKnock`, `jhWatch`, `jhOpen`, `jhLock`. The `...Day` flags remember which day a visit happened, so the next visit unlocks the day after.
 
+**Letters from W.:** `letterN` (how many have been answered), `letterTone` ("warm" or "careful", the last reply), `letterWarm` (count of warm replies), `hasLetter`, `letterReady` (a letter is waiting).
+
 **Traces, slips and UI:** `traceDay` (left a trace today), `legacyResult` (result of showing the Cart Man a slip), `hasInherited`, `hasKept` (the keepsakes option is available).
 
 ## Adding a flag
