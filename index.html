@@ -459,6 +459,8 @@ function awayNews() {
   const wd = worldDay(), n = Math.min(state.daysAway - 1, 6), bits = [], used = {};
   const what = { raven: "a raven sat on your windowsill", storm: "a storm passed through", gift: "someone left dried flowers on the step", silent_bird: "the bird went quiet for a day" };
   for (let k = 1; k <= n && bits.length < 2; k++) {
+    const rv = rareAt(wd - k);
+    if (rv && !used.rare) { used.rare = 1; bits.push(rv.away + " " + (k === 1 ? "yesterday" : k + " days ago")); }
     const e = eventAt(wd - k);
     if (what[e] && !used[e]) { used[e] = 1; bits.push(what[e] + " " + (k === 1 ? "yesterday" : k + " days ago")); }
   }
@@ -637,6 +639,31 @@ function untilMidnight() {
   const h = Math.ceil((next - now.getTime()) / 3600000);
   return h <= 1 ? "less than an hour" : "about " + h + " hours";
 }
+// Living history: some days do not behave. They are the same for every player, and the ledger remembers them,
+// including days nobody was there to see (the world has a past before you arrive).
+const RARE = [
+  { name: "The Quiet Day", now: "Today the world is unusually quiet. The bird does not sing, the wind does not blow, and your own footsteps sound like someone else's.", away: "the whole world went quiet", ledger: "A day so quiet that people said they could hear the well thinking." },
+  { name: "The Long Dusk", now: "The light stays amber all afternoon, as if the sun can't decide whether to leave.", away: "the afternoon refused to end", ledger: "The afternoon did not end. The light stayed amber until midnight." },
+  { name: "The Night the Sky Held Still", now: "Tonight the stars are painfully still. Nothing passes in front of them, not even a cloud.", away: "the sky held perfectly still for a night", ledger: "The sky held perfectly still, and the stars did not flicker." },
+  { name: "The Warm Wind", now: "A warm wind comes from the direction of the wall, smelling of summer.", away: "a warm wind blew in from the wall", ledger: "A warm wind from the wall, in the middle of the cold." },
+  { name: "The Open Doors", now: "Every door in the house is slightly open this morning, though you are sure you closed them.", away: "every door in the house stood open", ledger: "Every door stood open at dawn. Nothing was missing." },
+  { name: "The Day of Moths", now: "Moths cover the window at dawn, thousands of them, perfectly still. By noon they are gone.", away: "moths covered the window until noon", ledger: "The moths came at dawn and left before noon." },
+  { name: "The Lamp That Stayed Lit", now: "Ivy's lamp burns all day and all night without anyone touching it.", away: "Ivy's lamp burned a full day without oil", ledger: "Ivy's lamp burned a full day without oil." },
+  { name: "The Echo", now: "For one day, the well gives your name back, softly, once.", away: "the well echoed for a day", ledger: "For one day, the well echoed." }
+];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function rareAt(wd) { return dayRandAt(wd, 3) < 0.09 ? RARE[Math.floor(dayRandAt(wd, 4) * RARE.length)] : null; }
+function ledgerText() {
+  const wd = worldDay(), lines = [];
+  for (let k = 0; k <= 70 && lines.length < 10; k++) {
+    const ev = rareAt(wd - k);
+    if (!ev) continue;
+    const d = new Date(Date.UTC(2026, 0, 1 + wd - k));
+    lines.push("\u2022 " + d.getUTCDate() + " " + MONTHS[d.getUTCMonth()] + (k === 0 ? " (today)" : "") + ": " + ev.ledger);
+  }
+  return "A thin ledger lies under the old book. Whoever keeps it writes down only the days that did not behave.\n\n" +
+    (lines.length ? lines.join("\n") + "\n\nThe older pages are too faded to read." : "The pages are blank for as far as you can read.");
+}
 function getSeason() {
   const d = (((worldDay() % 28) + 28) % 28) + 1;
   return d <= 7 ? "Spring" : d <= 14 ? "Summer" : d <= 21 ? "Autumn" : "Winter";
@@ -797,7 +824,7 @@ const scenes = {
   },
   bookshelf: {
     text: "A crooked wooden shelf is nailed to the wall. There is a book from a previous resident, and a blank journal with your name on it.",
-    choices: [C("Read the old book", "book_read_1", true, "read"), C("Read your own journal", "journal", true, "read"), back("room")]
+    choices: [C("Read the old book", "book_read_1", true, "read"), C("Read your own journal", "journal", true, "read"), C("Read the ledger under the old book", "ledger", true, "read", { requiresDay: 2 }), back("room")]
   },
   journal: {
     getText: function () {
@@ -1113,6 +1140,7 @@ const scenes = {
       if (state.dailyEvent === "gift") t += "\n\nSomeone left a small bundle of dried flowers on the step.";
       if (state.dailyEvent === "silent_bird") t += "\n\nThe morning is unusually quiet. You don't hear the bird.";
       if (f.gardenPlanted && !f.gardenDead) t += (f.gardenGrowth || 0) >= 3 ? "\n\nThrough the window, you can see the pale blue flower has bloomed." : "\n\nThrough the window, you can see your plant is still growing.";
+      const rn = rareAt(worldDay()); if (rn) t += "\n\nA rare day. " + rn.now;
       if (state.daysAway > 1) { const w = awayNews(); if (w) t += "\n\n" + w; }
       if (state.foundNote) t += "\n\n" + state.foundNote;
       return t + "\n\nIt is " + getSeason() + ".\n\n" + whisper();
@@ -1297,6 +1325,7 @@ const scenes = {
       C("Keep going", "room", true, null)
     ]
   },
+  ledger: { getText: function () { return ledgerText(); }, choices: [C("Close the ledger", "bookshelf", true, null)] },
   new_day: { text: "The light is different. You are awake.", choices: [C("Get up", "room", true, null)] },
   day_end: {
     getText: function () {
@@ -1304,6 +1333,7 @@ const scenes = {
       let t = dayHook();
       const today = state.history.filter(function (e) { return e.indexOf("Day " + state.day + ":") === 0; }).slice(-3);
       if (today.length) t += "\n\nToday, your journal says:\n" + today.map(function (e) { return "\u2022 " + e.replace(/^Day \d+: /, ""); }).join("\n");
+      const rare = rareAt(wd); if (rare) t += "\n\nToday was one of the rare days: " + rare.name + ". It is written in the ledger now.";
       t += "\n\n" + SKY_LINES[((wd % 3) + 3) % 3].replace("{sky}", sky) + " " + CLOSE_LINES[((wd % CLOSE_LINES.length) + CLOSE_LINES.length) % CLOSE_LINES.length];
       const wn = wonderings(); if (wn.length) t += "\n\nTonight you wonder: " + wn[((wd % wn.length) + wn.length) % wn.length];
       const th = tomorrowHint(); if (th) t += "\n\n" + th;
@@ -1319,7 +1349,7 @@ const scenes = {
   }
 };
 
-const QUIET_SCENES = ["day_end", "journal", "bookshelf", "book_read_1", "book_read_2", "book_read_3", "book_read_4", "keepsakes", "pick_pin", "pick_sill", "pick_shelf"];
+const QUIET_SCENES = ["day_end", "journal", "bookshelf", "book_read_1", "book_read_2", "book_read_3", "book_read_4", "ledger", "keepsakes", "pick_pin", "pick_sill", "pick_shelf"];
 const NO_SLEEP = ["sleep_confirm", "intro", "new_day", "morning", "dream", "porch", "porch_sit", "day_end", "yw_1", "yw_2", "yw_3", "jh_1", "jh_2", "jh_3", "trace_menu", "ending_gate", "ending_stay", "ending_leave", "ending_loop", "ending_brick"];
 
 // Choice display: long lists fold into one button, and newly unlocked choices get a small "new" mark
