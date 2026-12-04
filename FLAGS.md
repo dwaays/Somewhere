@@ -27,7 +27,9 @@ A guide for anyone changing `index.html`. Everything the game remembers lives in
 
 **Letters from W.:** `letterN` (how many have been answered), `letterTone` ("warm" or "careful", the last reply), `letterWarm` (count of warm replies), `hasLetter`, `letterReady` (a letter is waiting).
 
-**Traces, slips and UI:** `traceDay` (left a trace today), `legacyResult` (result of showing the Cart Man a slip), `hasInherited`, `hasKept` (the keepsakes option is available).
+**Next-round memories:** `cartHasCoat` (the Cart Man wears the coat you gave away in a past round), `ivyStonesMissing` (Ivy has eleven stones because you took one before).
+
+**Traces, slips and UI:** `introSeen` (the opening scene has been read), `cardDay` (the day card was copied today), `traceDay` (left a trace today), `legacyResult` (result of showing the Cart Man a slip), `hasInherited`, `hasKept` (the keepsakes option is available).
 
 ## Adding a flag
 
@@ -36,3 +38,9 @@ A guide for anyone changing `index.html`. Everything the game remembers lives in
 3. If it should survive into a new cycle, add it to the `keep` object in `startNewCycle()`. Otherwise it resets, which is usually right.
 4. Never rename an existing flag. Old saves use it.
 5. Add a line here.
+
+## Saves
+
+- **Keys in the browser:** `somewhere_save` (the story), `somewhere_save_unreadable` (a save that could not be read, kept aside and never overwritten), `somewhere_save_backup` (the previous save, kept when a save code is imported), `somewhere_text` (text size, kept even if the story is erased).
+- **Every save is checked before it is used** (`sanitizeState`): wrong types are repaired, unknown scene ids go back to the room, and anything unreadable is kept aside.
+- **Version:** `v` in the save and `SAVE_VERSION` in the code. When a change to the save needs more than a default value, add `MIGRATIONS[n]` (upgrade from n to n + 1) and raise `SAVE_VERSION`.
