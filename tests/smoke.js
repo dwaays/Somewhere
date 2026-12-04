@@ -13,8 +13,8 @@ global.document = { body: { style: {} }, documentElement: mkEl(), getElementById
 const store = {};
 global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
 global.window = global; global.addEventListener = () => {}; global.scrollTo = () => {}; global.navigator = {}; global.setInterval = () => {}; global.location = { reload() {}, search: "" };
-global.alert = () => {}; global.confirm = () => true; let promptValue = null; global.prompt = () => promptValue;
-eval(m[1] + ";globalThis.G={scenes,get state(){return state},set state(v){state=v},freshState,show,startNewDay,makeLegacy,openMenu,closeMenu,rareAt};");
+let lastAlert = ""; global.alert = (m) => { lastAlert = String(m); }; global.confirm = () => true; let promptValue = null; global.prompt = () => promptValue;
+eval(m[1] + ";globalThis.G={scenes,get state(){return state},set state(v){state=v},freshState,show,startNewDay,makeLegacy,openMenu,closeMenu,rareAt,beginGame,importSave,setLetters:function(v){LETTERS_ENABLED=v;}};");
 const G = globalThis.G;
 
 const problems = {};
@@ -92,6 +92,7 @@ try {
   if (G.state.sceneId !== "room") flag("MORNING does not lead back to the room");
 } catch (e) { flag("NEW PLAYER FLOW CRASH: " + e.message); }
 
+G.setLetters(true);
 try {
   const sl = G.freshState(); sl.flags.introSeen = true; sl.day = 9; sl.sceneId = "room"; G.state = sl; G.show();
   press("Read the new letter"); if (G.state.sceneId !== "letter") flag("LETTER not reachable on day 9");
@@ -105,6 +106,11 @@ try {
   G.state.sceneId = "room"; G.show();
   if (els.choices.children.some((c) => c.innerHTML.indexOf("new letter") > -1)) flag("LETTER offered again after the last one");
 } catch (e) { flag("LETTER FLOW CRASH: " + e.message); }
+G.setLetters(false);
+try {
+  const so = G.freshState(); so.flags.introSeen = true; so.day = 9; so.sceneId = "room"; G.state = so; G.show();
+  if (els.choices.children.some((c) => c.innerHTML.indexOf("new letter") > -1)) flag("LETTERS are visible although they are switched off");
+} catch (e) { flag("LETTER OFF CHECK CRASH: " + e.message); }
 
 try { G.openMenu(); G.closeMenu(); } catch (e) { flag("MENU CRASH: " + e.message); }
 
@@ -113,6 +119,53 @@ try {
   for (let wd = 0; wd < 365; wd++) { const a = G.rareAt(wd), b = G.rareAt(wd); if (!!a !== !!b) flag("RARE DAY not repeatable"); if (a) rare++; }
   if (rare < 12 || rare > 60) flag("RARE DAYS per year out of range: " + rare);
 } catch (e) { flag("RARE CRASH: " + e.message); }
+
+// 4. Damaged, old and imported saves must never stop the game or lose data
+const clearStore = () => { for (const k of Object.keys(store)) delete store[k]; };
+const tryStart = (label, saveText, check) => {
+  try {
+    clearStore(); if (saveText !== undefined) store.somewhere_save = saveText;
+    G.state = G.freshState(); G.beginGame(); G.show();
+    if (check) check();
+  } catch (e) { flag("SAVE TEST '" + label + "' crashed: " + e.message); }
+};
+tryStart("corrupted text", "{not json", () => { if (!store.somewhere_save_unreadable) flag("a corrupted save was not kept aside"); });
+tryStart("empty string", "");
+tryStart("flags is null", JSON.stringify({ day: 5, sceneId: "room", flags: null }));
+tryStart("unknown scene id", JSON.stringify({ day: 5, sceneId: "zzz", flags: {} }), () => { if (!G.scenes[G.state.sceneId]) flag("unknown scene id was not repaired"); });
+tryStart("journal is a string", JSON.stringify({ day: 5, sceneId: "journal", flags: {}, history: "oops" }));
+tryStart("trace menu without a place", JSON.stringify({ day: 3, sceneId: "trace_menu", flags: {} }));
+tryStart("old format save", JSON.stringify({ day: 4, actionsLeft: 2, lastPlayedAt: Date.now(), sceneId: "room", flags: { metIvy: true }, history: ["Day 1: I met Ivy."] }), () => { if (!G.state.flags.metIvy || G.state.day !== 4 || G.state.history.length !== 1) flag("an old save lost data"); });
+tryStart("40 days away", JSON.stringify({ day: 5, actionsLeft: 0, lastPlayedAt: Date.now() - 40 * 86400000, sceneId: "room", flags: { metIvy: true }, history: [] }), () => { if (G.state.day !== 45) flag("40 days away gave day " + G.state.day); });
+
+const codeFor = (o) => Buffer.from(unescape(encodeURIComponent(JSON.stringify(o)))).toString("base64");
+try {
+  clearStore(); const good = JSON.stringify(G.freshState()); store.somewhere_save = good;
+  promptValue = "not a save code"; G.importSave();
+  if (store.somewhere_save !== good) flag("a bad import code changed the current save");
+  promptValue = codeFor({ hello: 1 }); G.importSave();
+  if (store.somewhere_save !== good) flag("a code without a story changed the current save");
+  const s2 = G.freshState(); s2.day = 12; s2.history = ["Day 3: I fed the little brown bird."]; s2.kept = ["feather"]; s2.sceneId = "zzz";
+  s2.inherited = [{ d: 5, e: 1, f: [true], t: [{ p: "well", o: "candle", d: 2 }] }];
+  promptValue = codeFor(s2); G.importSave();
+  const got = JSON.parse(store.somewhere_save);
+  if (got.day !== 12 || got.history.length !== 1 || got.kept[0] !== "feather" || got.inherited.length !== 1) flag("a valid import lost data");
+  if (!G.scenes[got.sceneId]) flag("an import with an unknown scene id was not repaired");
+  if (store.somewhere_save_backup !== good) flag("the previous save was not backed up before importing");
+} catch (e) { flag("IMPORT TEST CRASH: " + e.message); }
+promptValue = null; clearStore();
+
+// 5. Documentation must keep up with the code: every flag used in index.html is explained in FLAGS.md
+try {
+  const flagsMd = fs.readFileSync(path.join(__dirname, "..", "FLAGS.md"), "utf8");
+  const code = m[1], used = new Set();
+  for (const mm of code.matchAll(/(?:setFlag|clearFlag|requiresFlag|hideIfFlag|hideIfToday|dayAfter): "(\w+)"/g)) used.add(mm[1]);
+  for (const mm of code.matchAll(/(?:requiresAllFlags|requiresAny): \[([^\]]*)\]/g)) for (const x of mm[1].matchAll(/"(\w+)"/g)) used.add(x[1]);
+  for (const mm of code.matchAll(/\b(?:f|state\.flags)\.(\w+)/g)) used.add(mm[1]);
+  const notFlags = new Set(["forEach", "map", "filter", "some", "every", "slice", "join", "push", "length", "indexOf", "includes", "find"]);
+  const missing = [...used].filter((x) => !notFlags.has(x) && flagsMd.indexOf(x) < 0);
+  if (missing.length) flag("FLAGS.md is missing: " + missing.join(", "));
+} catch (e) { flag("FLAGS CHECK CRASH: " + e.message); }
 
 console.log("Rendered " + renders + " screens, clicked " + clicks + " buttons, played " + RUNS + " random games.");
 const keys = Object.keys(problems);
