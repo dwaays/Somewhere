@@ -22,7 +22,7 @@ If you are reading this because the original author is no longer around: the gam
 3. **Test quickly.** Add `?dev=1` to the link for "Skip to tomorrow", "Jump to day..." and "Refill actions".
 4. **Shared things use the date, not `Math.random()`.** Use `dayRand()` so all players see the same thing.
 5. **Never show typed text from other players.** Everything shown from a slip is built from fixed phrases in `LEG_LINES` and the trace lists.
-6. **Test before you commit.** Run `node tests/smoke.js` (Node 18 or newer). It renders every scene, clicks every button and plays at random. `FLAGS.md` explains every flag and state field.
+6. **Test before you commit.** Run `node tests/smoke.js` (Node 18 or newer). It renders every scene, clicks every button, plays at random, loads damaged and old saves, checks save import and checks that `FLAGS.md` explains every flag. `FLAGS.md` explains every flag and state field.
 
 ### Adding a keepsake or a door
 
@@ -38,6 +38,10 @@ Add an object to `RARE` with a `name`, a `now` line (shown that morning), an `aw
 ### Adding a letter
 
 Add an object to `LETTERS` with a `day`, the text (`t` for one version, or `w` and `c` for warm and careful versions), and two short replies (`rw`, `rc`). Letters wait for the player, so none are missed.
+
+### The W. letters are switched off
+
+The letters are in the file but disabled (`LETTERS_ENABLED = false`) until the Director approves W.'s story. The test script turns them on temporarily to check them.
 
 ### Adding a scene
 
@@ -60,7 +64,7 @@ Read `VISION.md` first. Its governing sentence decides what gets added and what 
 
 - Moving between places is free. Only things that change the world cost an action.
 - Show only what matters now: hide choices until they are relevant, fold long lists, and show at most one locked teaser per scene.
-- Quiet and a little uneasy. Mystery over spectacle.
+- Quiet, warm and a little strange. Safe for a child. Mystery over spectacle.
 - Never punish a player for being away. No pay-to-win. Any future cosmetics are cosmetic only.
 - Add things only if they make the world make more sense, not just more noise.
 
