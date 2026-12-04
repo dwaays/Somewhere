@@ -103,16 +103,60 @@ let state = freshState();
 
 let storageOK = true;
 function save() { state.lastPlayedAt = Date.now(); try { localStorage.setItem("somewhere_save", JSON.stringify(state)); } catch (e) { storageOK = false; } }
+// Save safety. Every save is checked before it is used. A save that cannot be read is kept aside, never overwritten.
+const SAVE_VERSION = 1;
+const MIGRATIONS = {}; // MIGRATIONS[n] upgrades a save from version n to n + 1 (none needed yet)
+let loadNotice = "";
+function sanitizeState(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const s = Object.assign(freshState(), raw);
+  const num = function (v, d) { return typeof v === "number" && isFinite(v) ? v : d; };
+  const obj = function (v) { return v && typeof v === "object" && !Array.isArray(v) ? v : {}; };
+  s.day = Math.max(1, Math.floor(num(raw.day, 1)));
+  s.actionsLeft = Math.max(0, Math.min(3, Math.floor(num(raw.actionsLeft, 3))));
+  s.lastPlayedAt = num(raw.lastPlayedAt, Date.now());
+  s.sickDays = Math.max(0, Math.floor(num(raw.sickDays, 0)));
+  s.cycle = Math.max(1, Math.floor(num(raw.cycle, 1)));
+  s.dayOver = raw.dayOver === true;
+  s.foundNote = typeof raw.foundNote === "string" ? raw.foundNote : "";
+  s.flags = Object.assign({}, START_FLAGS, obj(raw.flags));
+  s.seen = obj(raw.seen); s.visits = obj(raw.visits); s.display = obj(raw.display); s.bare = obj(raw.bare); s.stowed = obj(raw.stowed);
+  if (raw.today !== undefined) s.today = obj(raw.today);
+  s.history = Array.isArray(raw.history) ? raw.history.filter(function (x) { return typeof x === "string"; }) : [];
+  s.kept = Array.isArray(raw.kept) ? raw.kept.filter(function (x) { return typeof x === "string"; }) : [];
+  s.endings = Array.isArray(raw.endings) ? raw.endings.filter(function (x) { return [0, 1, 2, 3].indexOf(x) > -1; }) : [];
+  s.myTraces = (Array.isArray(raw.myTraces) ? raw.myTraces : []).filter(function (t) { return t && TRACE_PLACES[t.place] && TRACE_OBJS[t.obj] && typeof t.day === "number"; });
+  s.inherited = (Array.isArray(raw.inherited) ? raw.inherited : []).filter(function (L) { return L && typeof L.d === "number" && Array.isArray(L.f) && Array.isArray(L.t); }).map(function (L) {
+    return Object.assign({}, L, { t: L.t.filter(function (x) { return x && TRACE_PLACES[x.p] && TRACE_OBJS[x.o] && typeof x.d === "number"; }) });
+  });
+  if (["clear", "rain", "fog"].indexOf(s.weather) < 0) s.weather = "clear";
+  if (["raven", "storm", "gift", "silent_bird", "none"].indexOf(s.dailyEvent) < 0) s.dailyEvent = "none";
+  if (typeof s.sceneId !== "string" || !scenes[s.sceneId]) s.sceneId = s.day > 1 ? "room" : "intro";
+  if (s.sceneId === "trace_menu" && !TRACE_PLACES[s.tracePlace]) s.sceneId = "room";
+  return migrate(s);
+}
+function migrate(s) {
+  let v = typeof s.v === "number" ? s.v : 1;
+  while (v < SAVE_VERSION && MIGRATIONS[v]) { s = MIGRATIONS[v](s) || s; v++; }
+  s.v = Math.max(v, SAVE_VERSION);
+  return s;
+}
 function load() {
   let saved = null;
   try { saved = localStorage.getItem("somewhere_save"); } catch (e) { storageOK = false; }
-  if (saved) {
-    state = Object.assign(freshState(), JSON.parse(saved));
-    for (const k in START_FLAGS) if (state.flags[k] === undefined) state.flags[k] = true;
-    if (state.flags.gardenDead) { state.flags.gardenDead = false; state.flags.gardenThirst = 2; }
-    if (state.flags.introSeen === undefined && (state.day > 1 || (state.history || []).length)) state.flags.introSeen = true;
-    if (state.sceneId === "intro" && state.flags.introSeen) state.sceneId = "room";
+  if (!saved) return;
+  let parsed = null;
+  try { parsed = JSON.parse(saved); } catch (e) { parsed = null; }
+  const clean = sanitizeState(parsed);
+  if (!clean) {
+    try { localStorage.setItem("somewhere_save_unreadable", saved); } catch (e) {}
+    loadNotice = "Your last save could not be read, so you are starting fresh. A copy was kept.";
+    return;
   }
+  state = clean;
+  if (state.flags.gardenDead) { state.flags.gardenDead = false; state.flags.gardenThirst = 2; }
+  if (state.flags.introSeen === undefined && (state.day > 1 || state.history.length)) state.flags.introSeen = true;
+  if (state.sceneId === "intro" && state.flags.introSeen) state.sceneId = "room";
 }
 function beginGame() {
   document.getElementById("start-screen").style.display = "none";
@@ -185,12 +229,16 @@ function exportSave() {
 function importSave() {
   const c = prompt("Paste your save code:");
   if (!c) return;
+  let x = null;
+  try { x = JSON.parse(decodeURIComponent(escape(atob(c.trim())))); } catch (e) { x = null; }
+  const clean = x && typeof x.day === "number" && x.flags ? sanitizeState(x) : null;
+  if (!clean) { alert("That code didn't work, so your current story was left alone."); return; }
   try {
-    const x = JSON.parse(decodeURIComponent(escape(atob(c.trim()))));
-    if (typeof x.day !== "number" || !x.flags) throw 0;
-    localStorage.setItem("somewhere_save", JSON.stringify(Object.assign(freshState(), x)));
-    location.reload();
-  } catch (e) { alert("That code didn't work."); }
+    const current = localStorage.getItem("somewhere_save");
+    if (current) localStorage.setItem("somewhere_save_backup", current);
+    localStorage.setItem("somewhere_save", JSON.stringify(clean));
+  } catch (e) { alert("This browser could not store the save."); return; }
+  location.reload();
 }
 // Test mode: open the game with ?dev=1 on the end of the link
 function devSkip() { state.devOffset = (state.devOffset || 0) + 1; startNewDay(1); show(); }
@@ -670,6 +718,7 @@ function ledgerText() {
 }
 // Letters from the other side of the wall: a slow, gentle correspondence answered with fixed phrases.
 // Letters wait if you are away, so none are ever missed. The tone of your replies shapes the next letter.
+let LETTERS_ENABLED = false; // Held off until the Director approves W.'s canon (see DECISIONS.md). Set to true to switch the letters on.
 const LETTERS = [
   { day: 9,
     t: "To whoever has the room now,\n\nI don't know if this will reach you. I slid it into the crack where the wall is warm. I was told someone new had come to the house. The last one used to hum at night, badly, and I miss it more than I should.\n\nIf you can read this, you could leave a candle at the foot of the wall. Or write back in whatever way you like. I will not mind either way.\n\n— W.",
@@ -695,7 +744,7 @@ const LETTERS = [
     c: "This will be the last one I can slide through. The crack is closing, and I am glad I spent it on someone careful.\n\nWhen the wall opens, do not look for me. Look for whatever you were looking for before you arrived. I was only ever a window.\n\nThank you for the letters. I kept every one.\n\n— W.",
     rw: "Write: Thank you for being someone I could write to.", rc: "Write: Goodbye, W." }
 ];
-function letterAvailable() { const n = state.flags.letterN || 0; return n < LETTERS.length && state.day >= LETTERS[n].day; }
+function letterAvailable() { if (!LETTERS_ENABLED) return false; const n = state.flags.letterN || 0; return n < LETTERS.length && state.day >= LETTERS[n].day; }
 function letterText() {
   const n = state.flags.letterN || 0, L = LETTERS[n];
   if (!L) return "There are no more letters. The crack in the wall has closed.";
@@ -1437,6 +1486,7 @@ function show() {
   tx.textContent = txt;
   tx.style.animation = "none"; void tx.offsetWidth; tx.style.animation = "";
   if (!storageOK) document.getElementById("actions").textContent += "  ·  this browser isn't keeping your progress";
+  if (loadNotice) { document.getElementById("actions").textContent += "  ·  " + loadNotice; loadNotice = ""; }
   applyAtmosphere(); soundUpdate();
 
   const box = document.getElementById("choices");
