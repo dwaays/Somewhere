@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Somewhere</title>
-<meta name="description" content="A quiet text game. Three actions a day. It remembers. You wake in a room that isn't yours.">
+<meta name="description" content="A quiet text game that remembers you. You wake in a room that isn't yours. Stay a while.">
 <meta name="theme-color" content="#1a1a1a">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Somewhere">
-<meta property="og:description" content="A quiet text game. Three actions a day. It remembers. You wake in a room that isn't yours.">
+<meta property="og:description" content="A quiet text game that remembers you. You wake in a room that isn't yours. Stay a while.">
 <meta property="og:url" content="https://dwaays.github.io/Somewhere/">
 <meta name="twitter:card" content="summary">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -38,19 +38,17 @@ a:focus-visible,button:focus-visible{outline:2px solid #c9b27a;outline-offset:2p
 <body>
 <div id="start-screen">
   <h1>SOMEWHERE</h1>
-  <p id="start-text">A quiet text game.<br>Three actions a day.<br>It remembers.<br><br><span style="font-size:15px">You wake in a room that isn't yours.<br>Stay a while.</span></p>
+  <p id="start-text">A quiet text game.<br>It remembers.<br><br><span style="font-size:15px">You wake in a room that isn't yours.<br>Stay a while.</span></p>
   <button class="choice" id="start-btn" onclick="beginGame()">Begin</button>
-  <a href="javascript:void(0)" onclick="toggleHow()">How to play</a>
-  <p id="how" style="display:none;font-size:15px;max-width:360px;margin:20px 0 0">Tap an option to choose it. Options marked "look" are free. Options marked "do" cost one of your three actions for the day. When they run out, <strong>sleep until tomorrow</strong> to continue the story. A new day begins at midnight on your device. The story remembers what you did.<br><br>Somewhere is slow on purpose. New places and people open up over the first days, so you never need to see everything at once.<br><br>On iPhone, tap Share, then "Add to Home Screen", so your story stays safe if you take a break.</p>
 </div>
 <div id="game-ui" style="display:none">
-  <a href="javascript:void(0)" id="menu-link" aria-label="Pause menu" onclick="openMenu()" style="float:right;font-size:13px;color:#8c8c8c;border-bottom:1px dotted #8c8c8c;text-decoration:none">Menu</a>
+  <a href="javascript:void(0)" id="menu-link" role="button" aria-label="Pause menu" onclick="openMenu()" style="float:right;font-size:13px;color:#8c8c8c;border-bottom:1px dotted #8c8c8c;text-decoration:none">Menu</a>
   <p id="actions"></p><p id="text" aria-live="polite"></p><div id="choices"></div>
 </div>
 <div id="menu" style="display:none">
   <h2 style="font-weight:normal;letter-spacing:2px;margin-bottom:4px">SOMEWHERE</h2>
   <p class="tag" id="menu-day" style="font-size:15px"></p>
-  <p id="menu-how" style="font-size:16px"></p>
+  <p id="menu-how" style="font-size:16px">Tap an option to choose it. Options marked "look" are free. Options marked "do" cost one of your three actions for the day. When they run out, <strong>sleep until tomorrow</strong> to continue the story. A new day begins at midnight on your device. The story remembers what you did.<br><br>Somewhere is slow on purpose. New places and people open up over the first days, so you never need to see everything at once.<br><br>On iPhone, tap Share, then "Add to Home Screen", so your story stays safe if you take a break.</p>
   <button class="choice" onclick="closeMenu()">Back to the game</button>
 </div>
 <div id="support" style="display:none">
@@ -77,6 +75,9 @@ window.addEventListener("error", function (e) {
     d.textContent = "Something went wrong (" + (e.message || "error") + ", line " + e.lineno + "). A screenshot of this helps.";
     document.body.appendChild(d);
   } catch (x) {}
+});
+window.addEventListener("keydown", function (e) {
+  try { if (e.key === "Escape" && document.getElementById("menu").style.display === "block") closeMenu(); } catch (x) {}
 });
 window.addEventListener("DOMContentLoaded", function () {
   try {
@@ -416,7 +417,6 @@ function cycleTextSize() {
   applyTextSize();
 }
 function openMenu() {
-  document.getElementById("menu-how").innerHTML = document.getElementById("how").innerHTML;
   document.getElementById("menu-day").textContent = "Paused. Your place is saved. You are on Day " + state.day + ".";
   document.getElementById("game-ui").style.display = "none";
   document.getElementById("menu").style.display = "block";
@@ -426,7 +426,6 @@ function closeMenu() {
   document.getElementById("menu").style.display = "none";
   document.getElementById("game-ui").style.display = "block";
 }
-function toggleHow() { const h = document.getElementById("how"); h.style.display = h.style.display === "none" ? "block" : "none"; }
 if (document.documentElement) applyTextSize();
 
 // Realism: the world follows the time on your device
@@ -1156,8 +1155,8 @@ const scenes = {
       C("Look down into the well", "well_look", true, "look"),
       TR("well"),
       C("Listen to the well", "well_listen", true, "look"),
-      C("Shout your name into it", "well_shout", false, undefined, { setFlag: "shoutedName" }),
-      C("Drop a coin in", "well_coin", false, undefined, { requiresFlag: "hasCoin", setFlag: "droppedCoin", clearFlag: "hasCoin" }),
+      C("Shout your name into it", "well_shout", true, "say", { setFlag: "shoutedName" }),
+      C("Drop a coin in", "well_coin", true, "drop", { requiresFlag: "hasCoin", setFlag: "droppedCoin", clearFlag: "hasCoin" }),
       C("Drop the grey stone in", "well_stone", false, undefined, { requiresFlag: "stoleStone", setFlag: "droppedStone", clearFlag: "stoleStone" }),
       back("yard")
     ]
@@ -1469,13 +1468,12 @@ const GROUPS = { look: "Look around", talk: "Talk", read: "Read" };
 const NEW_HTML = " <span class='tag' style='color:#c9b27a'>new</span>";
 const openGroups = {};
 
-function show() {
+function show(keepScroll) {
   if (state.dayOver && !state.sceneId.startsWith("night_") && state.sceneId !== "dream" && QUIET_SCENES.indexOf(state.sceneId) < 0) state.sceneId = "day_end";
   syncKept();
   tidyDisplay();
   const scene = scenes[state.sceneId];
-  document.getElementById("actions").textContent =
-    (state.sceneId === "day_end" || state.dayOver) ? "Day " + state.day : "Day " + state.day + " — Actions left: " + state.actionsLeft + (state.day <= 2 ? "  ·  \"look\" is free, \"do\" costs one action" : "");
+  let bar = (state.sceneId === "day_end" || state.dayOver) ? "Day " + state.day : "Day " + state.day + " — Actions left: " + state.actionsLeft;
   let txt = scene.getText ? scene.getText() : scene.text;
   const vn = (state.visits && state.visits[state.sceneId]) || 0;
   if (vn >= 2 && VARIANTS[state.sceneId]) txt = VARIANTS[state.sceneId][(vn - 2) % VARIANTS[state.sceneId].length];
@@ -1485,8 +1483,9 @@ function show() {
   const tx = document.getElementById("text");
   tx.textContent = txt;
   tx.style.animation = "none"; void tx.offsetWidth; tx.style.animation = "";
-  if (!storageOK) document.getElementById("actions").textContent += "  ·  this browser isn't keeping your progress";
-  if (loadNotice) { document.getElementById("actions").textContent += "  ·  " + loadNotice; loadNotice = ""; }
+  if (!keepScroll) window.scrollTo(0, 0);
+  if (!storageOK) bar += "  ·  this browser isn't keeping your progress";
+  if (loadNotice) { bar += "  ·  " + loadNotice; loadNotice = ""; }
   applyAtmosphere(); soundUpdate();
 
   const box = document.getElementById("choices");
@@ -1544,7 +1543,7 @@ function show() {
       state.seen = state.seen || {};
       const sl = state.seen[here] = state.seen[here] || [];
       if (sl.indexOf(choice.label) < 0) sl.push(choice.label);
-      if (!choice.free) state.actionsLeft--;
+      if (!choice.free) { state.actionsLeft--; state.flags.taughtDo = true; }
       if (choice.setFlag) state.flags[choice.setFlag] = true;
       if (choice.clearFlag) state.flags[choice.clearFlag] = false;
       if (choice.onAction) choice.onAction();
@@ -1558,6 +1557,8 @@ function show() {
   });
 
   // first visit to a scene: everything on screen counts as seen, so only later unlocks get a "new" mark
+  if (!state.flags.taughtDo && items.some(function (it) { return !it.choice.free; })) bar += "  ·  \"do\" costs one action";
+  document.getElementById("actions").textContent = bar;
   if (!prevSeen) { state.seen = state.seen || {}; state.seen[here] = items.map(function (it) { return it.choice.label; }); }
 
   // four or more free choices of one kind fold into a single button
@@ -1579,7 +1580,8 @@ function show() {
     t.className = "choice";
     t.innerHTML = GROUPS[g] + " <span class='tag'>" + (isOpen ? "hide" : list.length) + "</span>" +
       (!isOpen && list.some(function (it) { return it.isNew; }) ? NEW_HTML : "");
-    t.onclick = function () { openGroups[key] = !openGroups[key]; show(); };
+    t.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    t.onclick = function () { openGroups[key] = !openGroups[key]; show(true); };
     box.appendChild(t);
     if (isOpen) list.forEach(function (it) { box.appendChild(it.button); });
   });
