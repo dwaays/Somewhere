@@ -12,7 +12,7 @@ const els = {};
 global.document = { body: { style: {} }, documentElement: mkEl(), getElementById: (k) => (els[k] = mkEl()), createElement: mkEl };
 const store = {};
 global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
-global.window = global; global.addEventListener = () => {}; global.scrollTo = () => {}; global.navigator = {}; global.setInterval = () => {}; global.location = { reload() {}, search: "" };
+global.window = global; global.addEventListener = () => {}; let scrolls = 0; global.scrollTo = () => { scrolls++; }; global.navigator = {}; global.setInterval = () => {}; global.location = { reload() {}, search: "" };
 let lastAlert = ""; global.alert = (m) => { lastAlert = String(m); }; global.confirm = () => true; let promptValue = null; global.prompt = () => promptValue;
 eval(m[1] + ";globalThis.G={scenes,get state(){return state},set state(v){state=v},freshState,show,startNewDay,makeLegacy,openMenu,closeMenu,rareAt,beginGame,importSave,setLetters:function(v){LETTERS_ENABLED=v;}};");
 const G = globalThis.G;
@@ -166,6 +166,29 @@ try {
   const missing = [...used].filter((x) => !notFlags.has(x) && flagsMd.indexOf(x) < 0);
   if (missing.length) flag("FLAGS.md is missing: " + missing.join(", "));
 } catch (e) { flag("FLAGS CHECK CRASH: " + e.message); }
+
+// 6. The quiet opening, the hint that appears when it matters, and phone behavior
+try {
+  const startHtml = (html.match(/<div id="start-screen">([\s\S]*?)<\/div>/) || [0, ""])[1];
+  if (startHtml.indexOf("Three actions") > -1) flag("the start screen still says Three actions a day");
+  if (startHtml.indexOf("How to play") > -1) flag("the start screen still shows How to play");
+  const menuHtml = (html.match(/<div id="menu"[\s\S]*?<\/div>/) || [""])[0];
+  if (menuHtml.indexOf("Tap an option") < 0) flag("the How to play text is missing from the Menu");
+  G.scenes.well.choices.filter((c) => ["Shout your name into it", "Drop a coin in"].indexOf(c.label) > -1).forEach((c) => { if (!c.free) flag("'" + c.label + "' costs an action but is only flavor"); });
+
+  const sh = G.freshState(); sh.flags.introSeen = true; sh.sceneId = "yard"; G.state = sh; G.show();
+  if (els.actions.textContent.indexOf("costs one action") < 0) flag("the 'do costs one action' hint is missing before the first action");
+  press("Pick up the feather"); G.show();
+  if (!G.state.flags.taughtDo) flag("spending an action did not mark the hint as taught");
+  if (els.actions.textContent.indexOf("costs one action") > -1) flag("the hint still shows after the first action");
+
+  G.state.sceneId = "room"; G.show();
+  const before = scrolls; press("Go out to the yard");
+  if (scrolls <= before) flag("a new scene did not scroll to the top");
+  G.state.sceneId = "room"; G.show();
+  const before2 = scrolls; press("Look around");
+  if (scrolls !== before2) flag("opening a fold scrolled the page");
+} catch (e) { flag("OPENING/HINT TEST CRASH: " + e.message); }
 
 console.log("Rendered " + renders + " screens, clicked " + clicks + " buttons, played " + RUNS + " random games.");
 const keys = Object.keys(problems);
