@@ -29,7 +29,7 @@ A guide for anyone changing `index.html`. Everything the game remembers lives in
 
 **Next-round memories:** `cartHasCoat` (the Cart Man wears the coat you gave away in a past round), `ivyStonesMissing` (Ivy has eleven stones because you took one before).
 
-**Traces, slips and UI:** `introSeen` (the opening scene has been read), `cardDay` (the day card was copied today), `traceDay` (left a trace today), `legacyResult` (result of showing the Cart Man a slip), `hasInherited`, `hasKept` (the keepsakes option is available).
+**Traces, slips and UI:** `introSeen` (the opening scene has been read), `taughtDo` (the player has spent an action, so the "do costs one action" hint stops showing), `cardDay` (the day card was copied today), `traceDay` (left a trace today), `legacyResult` (result of showing the Cart Man a slip), `hasInherited`, `hasKept` (the keepsakes option is available).
 
 ## Adding a flag
 
