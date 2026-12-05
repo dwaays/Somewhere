@@ -63,6 +63,7 @@ Use `getText: function () { ... }` instead of `text:` when the words depend on w
 Read `VISION.md` first. Its governing sentence decides what gets added and what gets cut.
 
 - Moving between places is free. Only things that change the world cost an action.
+- Teach by doing. The start screen stays quiet, hints appear the first time something matters, and How to play lives in the Menu.
 - Show only what matters now: hide choices until they are relevant, fold long lists, and show at most one locked teaser per scene.
 - Quiet, warm and a little strange. Safe for a child. Mystery over spectacle.
 - Never punish a player for being away. No pay-to-win. Any future cosmetics are cosmetic only.
