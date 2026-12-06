@@ -38,7 +38,7 @@ a:focus-visible,button:focus-visible{outline:2px solid #c9b27a;outline-offset:2p
 <body>
 <div id="start-screen">
   <h1>SOMEWHERE</h1>
-  <p id="start-text">A quiet text game.<br>It remembers.<br><br><span style="font-size:15px">You wake in a room that isn't yours.<br>Stay a while.</span></p>
+  <p id="start-text">A quiet place that remembers you.<br><br><span style="font-size:15px">You wake in a room that isn't yours.<br>Stay a while.</span></p>
   <button class="choice" id="start-btn" onclick="beginGame()">Begin</button>
 </div>
 <div id="game-ui" style="display:none">
@@ -668,7 +668,7 @@ const TOMORROW = {
   2: "Tomorrow, the weeds at the edge of the yard may thin enough to show what is hidden there.",
   3: "Tomorrow, the mud on the path past the well may have dried.",
   5: "Tomorrow, something may be slid under your door.",
-  6: "Tomorrow, the books in the ruined library may feel lighter.",
+  6: "Tomorrow, the tarp on the back of the cart may come loose.",
   7: "Tomorrow, the paint on the narrow door may finally crack.",
   8: "Tomorrow, the man with the cart may ask you for something.",
   12: "Tomorrow, Ivy may be ready to tell you more.",
@@ -717,6 +717,7 @@ function ledgerText() {
 }
 // Letters from the other side of the wall: a slow, gentle correspondence answered with fixed phrases.
 // Letters wait if you are away, so none are ever missed. The tone of your replies shapes the next letter.
+let DARK_BOOKS_ENABLED = false; // The Yellow Wallpaper and Jekyll and Hyde are paused for new starters (see DECISIONS.md). Anyone already inside one can finish it.
 let LETTERS_ENABLED = false; // Held off until the Director approves W.'s canon (see DECISIONS.md). Set to true to switch the letters on.
 const LETTERS = [
   { day: 9,
@@ -727,16 +728,16 @@ const LETTERS = [
     c: "You asked who I am. That is a fair question, and a careful one, and I am glad you asked it.\n\nI am someone on the other side. The wall has a window on my side and no door. I have been looking through it for a long time, and the light is always the color you get just before something is about to be said.\n\nTell me about your room, if you like. What can you see from yours?\n\n— W.",
     rw: "Tell her about the tree, the lamp and the bird.", rc: "Tell her only that it has one window." },
   { day: 17,
-    w: "A bird that knows your name, and a lamp across the yard. You make it sound like a place worth staying. I had forgotten that places could sound like that from the inside.\n\nI will tell you something I have not told anyone. I came here looking for someone. He walked past the wall a long time ago, and I followed, and the wall closed behind me. I do not think I am angry anymore. I think I am only tired, in a kind way.\n\n— W.",
-    c: "One window is enough to be going on with. Thank you for telling me anything at all.\n\nI will tell you something in return, since you were careful with me. I came here looking for someone. He walked past the wall a long time ago, and I followed, and the wall closed behind me. I am not angry anymore. I am only tired, in a kind way.\n\n— W.",
-    rw: "Tell her you don't mind waiting with her.", rc: "Ask her what she will do if she finds him." },
+    w: "A bird that knows your name, and a lamp across the yard. You make it sound like a place worth staying. I had forgotten that places could sound like that from the inside.\n\nI will tell you something I have not told anyone. For a long time I heard someone walking toward the wall from your side, slowly, the way you walk when you are not sure of the way. Then the footsteps stopped, a little before the wall, and never started again. I do not know who it was. I have decided it was someone kind.\n\n— W.",
+    c: "One window is enough to be going on with. Thank you for telling me anything at all.\n\nI will tell you something in return, since you were careful with me. For a long time I heard someone walking toward the wall from your side, slowly, the way you walk when you are not sure of the way. Then the footsteps stopped, a little before the wall, and never started again. I do not know who it was. I have decided it was someone kind.\n\n— W.",
+    rw: "Tell her you don't mind waiting with her.", rc: "Ask her what she would say to whoever it was." },
   { day: 21,
     w: "Waiting with someone is different from waiting alone. I did not know that. The days have started to have edges again.\n\nI should be honest, because you have been. I do not know if I will still be here when the wall opens. Things on this side wear thin. If I stop writing, please know it was not because I wanted to.\n\n— W.",
-    c: "That is a good question, and I do not have an answer. If I find him, I think I will ask whether it was worth it. If I do not, I think I will have the asking anyway.\n\nI should be honest, because you were careful with me. I do not know if I will still be here when the wall opens. Things on this side wear thin. If I stop writing, it will not be because I wanted to.\n\n— W.",
+    c: "That is a good question, and I do not have an answer. I think I would say thank you, and that I am sorry the last part of the way was so quiet. If I ever learn who it was, I will tell you.\n\nI should be honest, because you were careful with me. I do not know if I will still be here when the wall opens. Things on this side wear thin. If I stop writing, it will not be because I wanted to.\n\n— W.",
     rw: "Tell her you will keep a candle lit.", rc: "Tell her you will keep her letters safe." },
   { day: 24,
-    w: "The candle shows through the crack at night. Very faint. Very yours. I sit with it until it goes out, and then I sit a little longer.\n\nI have started to forget what S. looked like. I remember what he sounded like, walking away. That is a strange thing to keep.\n\n— W.",
-    c: "I keep the letters too. I read them in order, then out of order, to see if they change. They do, a little, each time.\n\nI have started to forget what S. looked like. I remember what he sounded like, walking away. That is a strange thing to keep.\n\n— W.",
+    w: "The candle shows through the crack at night. Very faint. Very yours. I sit with it until it goes out, and then I sit a little longer.\n\nI have started to forget the sound of those footsteps. I used to know the exact rhythm. That is a strange thing to lose, and a stranger one to miss.\n\n— W.",
+    c: "I keep the letters too. I read them in order, then out of order, to see if they change. They do, a little, each time.\n\nI have started to forget the sound of those footsteps. I used to know the exact rhythm. That is a strange thing to lose, and a stranger one to miss.\n\n— W.",
     rw: "Tell her it is all right to forget.", rc: "Tell her you will remember for both of you." },
   { day: 28,
     w: "This will be the last one I can slide through. The crack is closing, and I am glad I spent it on you.\n\nWhen the wall opens, do not look for me. Look for whatever you were looking for before you arrived. I was only ever a window, and you were kind to look through me.\n\nThank you for the candle. Thank you for the room, and the bird, and the name it knows.\n\n— W.",
@@ -1018,7 +1019,7 @@ const scenes = {
       let t = "The ruined library is half-collapsed. The roof is gone, and the rain has rotted most of the shelves. But a few books are still dry, sitting on a stone table.";
       if (f.ywS1 && !f.ywDone && f.ywDay === state.day) t += "\n\nThe yellow book is warm in your hands. It won't open again until tomorrow.";
       if (f.ywDone) t += "\n\nThe yellow book lies closed on the table. A little of its color has stayed on your fingers.";
-      if (f.ywDone && !f.jhS1) t += "\n\nBeneath it, you notice a second book you hadn't seen before. Its cover is the color of fog.";
+      if (f.ywDone && !f.jhS1 && DARK_BOOKS_ENABLED) t += "\n\nBeneath it, you notice a second book you hadn't seen before. Its cover is the color of fog.";
       if (f.jhS1 && !f.jhDone && f.jhDay === state.day) t += "\n\nThe foggy book is cold in your hands. It won't open again until tomorrow.";
       if (f.jhDone) t += "\n\nThe foggy book lies closed. You would rather not open it again.";
       return t;
@@ -1027,10 +1028,10 @@ const scenes = {
       C("Read 'Frankenstein'", "lib_frank", true, "read"),
       C("Read 'The Yellow Wallpaper'", "lib_yellow", true, "read"),
       C("Read the old poetry book", "lib_poem", true, "read"),
-      C("Step into 'The Yellow Wallpaper'", "yw_1", false, "enter a book", { hideIfFlag: "ywS1", requiresDay: 6, teaser: "The yellow book is too heavy to open. Not today." }),
+      C("Step into 'The Yellow Wallpaper'", "yw_1", false, "enter a book", { hideIfFlag: "ywS1", requiresDay: 6, teaser: "The yellow book is too heavy to open. Not today.", requiresFn: function () { return DARK_BOOKS_ENABLED; } }),
       C("Go back into the yellow nursery", "yw_2", false, "enter a book", { requiresFlag: "ywS1", hideIfFlag: "ywS2", dayAfter: "ywDay" }),
       C("Go back into the yellow nursery", "yw_3", false, "enter a book", { requiresFlag: "ywS2", hideIfFlag: "ywDone", dayAfter: "ywDay" }),
-      C("Step into 'Strange Case of Dr Jekyll and Mr Hyde'", "jh_1", false, "enter a book", { requiresFlag: "ywDone", hideIfFlag: "jhS1" }),
+      C("Step into 'Strange Case of Dr Jekyll and Mr Hyde'", "jh_1", false, "enter a book", { requiresFlag: "ywDone", hideIfFlag: "jhS1", requiresFn: function () { return DARK_BOOKS_ENABLED; } }),
       C("Go back into the foggy street", "jh_2", false, "enter a book", { requiresFlag: "jhS1", hideIfFlag: "jhS2", dayAfter: "jhDay" }),
       C("Go back into the foggy street", "jh_3", false, "enter a book", { requiresFlag: "jhS2", hideIfFlag: "jhDone", dayAfter: "jhDay" }),
       C("Take 'Frankenstein' back to your room", "library", false, undefined, { requiresFlag: "notBookYet", setFlag: "hasBook", clearFlag: "notBookYet", onAction: function () { writeJournal("I borrowed Frankenstein from the ruined library."); } }),
@@ -1119,6 +1120,7 @@ const scenes = {
       C("Ask about the coat in the cart", "cart_coat", true, "talk"),
       C("Show him the photograph", "cart_photo", true, "talk", { requiresFlag: "openedDrawer" }),
       C("Leave your story with him", "cart_leave", true, "talk", { requiresFlag: "endingSeen" }),
+      C("Ask him to keep your things so you can begin again", "begin_again", true, "talk", { requiresFlag: "endingSeen" }),
       C("Show him a stranger's slip of paper", "cart_received", true, "talk", { onAction: importLegacy }),
       C("Read the journals he keeps", "legacy_read", true, "read", { requiresFlag: "hasInherited" }),
       C("Offer him your coat", "cart_coat_give", false, "do", { requiresDay: 8, hideIfFlag: "coatGiven" }),
@@ -1127,7 +1129,7 @@ const scenes = {
       C("Walk away", "yard", true, null)
     ]
   },
-  cart_photo: { text: "You show him the photograph. He looks at it for a long time. \"That's S.,\" the man says. \"The one who left you the note. He wore that coat. He stood by that tree.\" He hands the photo back. \"He's not coming back.\"", choices: [C("Go back", "yard_cart", true, null, J("The Cart Man told me the figure in the photo is S."))] },
+  cart_photo: { text: "You show him the photograph. He looks at it for a long time. \"That's S.,\" the man says. \"The one who left you the note. He wore that coat. He stood by that tree.\" He hands the photo back. \"He did not come back.\"", choices: [C("Go back", "yard_cart", true, null, J("The Cart Man told me the figure in the photo is S."))] },
   cart_coat: { text: "\"It's yours,\" the man says. \"Or it will be. Everything in the cart is waiting for someone to leave it behind. That's what I do. I wait for the things people forget.\"", choices: [back("yard_cart")] },
   cart_trade: { text: "You hand him the feather. He looks at it for a long time. He puts it in a small wooden box and closes the lid. \"For the well,\" he says, handing you a tarnished coin. \"It's what she would have wanted.\"", choices: [C("Go back", "yard_cart", true, null, { setFlag: "hasCoin", clearFlag: "foundFeather", onAction: function () { writeJournal("I traded the feather to the man with the cart for a tarnished coin."); } })] },
   cart_talk: { text: "\"I don't sell things,\" the man says. His voice sounds like dry leaves. \"I keep things safe. For people who leave. If you ever leave, I can keep your things safe.\"", choices: [back("yard_cart")] },
@@ -1256,7 +1258,7 @@ const scenes = {
   },
   note2: { text: "A folded paper, slid under the door. The handwriting is S.'s.\n\n\"If the tree glows at night, do not touch it. It will tell you your name. That is how it keeps you. — S.\"", choices: [C("Keep the note", "room", true, null, Object.assign({ setFlag: "note2" }, J("A second note from S. was under my door. It warned me about the tree."))), C("Leave it", "room", true, null)] },
   cart_coat_give: { text: "You slip off your coat and hand it over. He folds it carefully and lays it on the pile. \"I'll keep it safe,\" he says. The air feels colder without it, but you also feel lighter.", choices: [C("Go back", "yard_cart", true, null, Object.assign({ setFlag: "coatGiven" }, J("I gave my coat to the man with the cart. He promised to keep it safe.")))] },
-  ivy_s: { text: "Ivy is quiet for a long time. \"S. was my brother. He didn't get lost. He walked past the wall because he was looking for something. He left the compass in the cellar for whoever came next. For you, I suppose.\"", choices: [C("Go back", "ivy", true, null, Object.assign({ setFlag: "knowsS" }, J("Ivy told me S. was her brother, and that the compass was left for me.")))] },
+  ivy_s: { text: "Ivy is quiet for a long time. \"S. was my brother. He didn't get lost. He walked past the wall because he was looking for something. He left the compass in the cellar for whoever came next. For you, I suppose.\" She adds, more quietly, \"I told you I wondered where he went. That was true. It was not the whole truth.\"", choices: [C("Go back", "ivy", true, null, Object.assign({ setFlag: "knowsS" }, J("Ivy told me S. was her brother, and that the compass was left for me.")))] },
   compass_wall: { text: "You hold the compass out. The needle swings, trembles, and settles on the stone wall. When you reach it, the door in the wall is warm under your hand. It does not open yet. Not today.", choices: [C("Step back", "yard", true, null, Object.assign({ setFlag: "compassWall" }, J("The compass pointed at the door in the stone wall. The door was warm.")))] },
   bird_name: { text: "The bird tilts its head. Then it says your name, once, in a voice you almost recognize. Then it is only a bird again.", choices: [C("Go back", "yard", true, null, Object.assign({ setFlag: "heardName" }, J("The bird said my name.")))] },
   ending_gate: {
@@ -1281,7 +1283,7 @@ const scenes = {
       if (state.flags.coatGiven) return "You walk through. The Cart Man is waiting on the other side, your coat folded over his arm. \"I kept it safe,\" he says. \"That is all I do.\" The door closes behind you, and you understand that you are now the thing someone left behind.\n\nENDING: The Kept";
       return "You walk through. Summer. A straight tree. S. is standing beside it, wearing a coat just like yours. He doesn't turn around at first. \"You took your time,\" he says. \"Keep walking. I'll show you.\"\n\nENDING: The Follower";
     },
-    choices: [C("Keep walking", "ending_loop", true, null, Object.assign({ setFlag: "endingSeen" }, { onAction: function () { state.flags.endingId = state.flags.coatGiven ? 2 : 3; recordEnding(state.flags.endingId); writeJournal("I went through the door in the wall."); } }))]
+    choices: [C("Keep walking", "ending_threshold", true, null, Object.assign({ setFlag: "endingSeen" }, { onAction: function () { state.flags.endingId = state.flags.coatGiven ? 2 : 3; recordEnding(state.flags.endingId); writeJournal("I went through the door in the wall."); } }))]
   },
   ending_brick: { text: "You step through the door. Brick, close enough to touch. Whatever S. found, it isn't waiting for you yet. The door closes. You will need something that points the way.", choices: [C("Go back", "room", true, null)] },
   yw_1: {
@@ -1362,7 +1364,7 @@ const scenes = {
   ivy_day: { text: "\"What day is it?\" you ask. Ivy tells you a number. It isn't the one you have been counting. \"Days are slippery here,\" she says. \"Keep your own.\"", choices: [back("ivy")] },
   porch_flowers: { text: "They smell like a field that doesn't exist here. You carry them inside and lay them on the windowsill.", choices: [C("Take them inside", "room", true, null, { setFlag: "hasFlowers" }), back("porch")] },
   ending_loop: {
-    text: "The door closes behind you. The light does not change. When you open your eyes, you are lying on a bed frame with no mattress, in a room with one window and a square of unfaded paint where a picture used to be.\n\nThere is a note beside you, in handwriting you know is yours.\n\n\"The room is yours now. Feed the bird.\"",
+    text: "The cart creaks away across the yard. The light does not change. When you open your eyes, you are lying on a bed frame with no mattress, in a room with one window and a square of unfaded paint where a picture used to be.\n\nThere is a note beside you, in handwriting you know is yours.\n\n\"The room is yours now. Feed the bird.\"",
     choices: [C("Get up", "room", true, null, { onAction: startNewCycle })]
   },
   keepsakes: {
@@ -1437,6 +1439,14 @@ const scenes = {
       ];
     }
   },
+  ending_threshold: {
+    text: "You take one more step, and the light changes, and then it is only the door again, with the room behind it. Whatever is past the wall, it is not finished with you, and you are not finished with it.\n\nThe room is exactly as you left it. Somewhere keeps your place.",
+    choices: [C("Go back to the room", "room", true, null)]
+  },
+  begin_again: {
+    text: "\"I can keep your things safe,\" the man says, \"and you can begin again, with nothing, in the room, the way you did the first time. I will keep your journal. You may not like how little you remember.\"\n\nHe waits. He is not in any hurry.",
+    choices: [C("Begin again", "ending_loop", true, null), C("Not yet", "yard_cart", true, null)]
+  },
   new_day: { text: "The light is different. You are awake.", choices: [C("Get up", "room", true, null)] },
   day_end: {
     getText: function () {
@@ -1461,7 +1471,7 @@ const scenes = {
 };
 
 const QUIET_SCENES = ["day_end", "journal", "bookshelf", "book_read_1", "book_read_2", "book_read_3", "book_read_4", "ledger", "keepsakes", "pick_pin", "pick_sill", "pick_shelf"];
-const NO_SLEEP = ["sleep_confirm", "intro", "new_day", "morning", "dream", "porch", "porch_sit", "day_end", "yw_1", "yw_2", "yw_3", "jh_1", "jh_2", "jh_3", "trace_menu", "ending_gate", "ending_stay", "ending_leave", "ending_loop", "ending_brick"];
+const NO_SLEEP = ["sleep_confirm", "intro", "new_day", "morning", "dream", "porch", "porch_sit", "day_end", "yw_1", "yw_2", "yw_3", "jh_1", "jh_2", "jh_3", "trace_menu", "ending_gate", "ending_stay", "ending_leave", "ending_loop", "ending_threshold", "begin_again", "ending_brick"];
 
 // Choice display: long lists fold into one button, and newly unlocked choices get a small "new" mark
 const GROUPS = { look: "Look around", talk: "Talk", read: "Read" };
@@ -1512,6 +1522,7 @@ function show(keepScroll) {
     if (choice.requiresFlag && !f[choice.requiresFlag]) return;
     if (choice.hideIfFlag && f[choice.hideIfFlag]) return;
     if (choice.hideIfEvent && state.dailyEvent === choice.hideIfEvent) return;
+    if (choice.requiresFn && !choice.requiresFn()) return;
     if (choice.hideIfToday && f[choice.hideIfToday] === state.day) return;
     if (choice.dayAfter && !(f[choice.dayAfter] < state.day)) return;
     if (choice.rareAfter && f[choice.rareAfter] && state.day % 3 !== 0) return;
