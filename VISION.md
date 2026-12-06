@@ -39,7 +39,7 @@ These are the emotional core. Do not change their roles without the Director's a
 **Ivy.** *Established:* the neighbor across the yard, with a lamp she doesn't need. She was expecting you. She keeps twelve stones on her mantelpiece ("one for every year I've been here, or every year I've been waiting"), gives seeds and tea, and is S.'s sister. *Never:* explain why she stays, or what the stones count.
 
 **W.** *Established by the Director:* a person on the other side of the stone wall, passing letters through a crack. W. is the romance and the tragedy. The player should feel a deep longing to connect with her.
-*Drafted by the Lead Developer, **not approved as canon**:* the signature "W."; that the wall has a window and no door on her side; that she came looking for someone who walked past the wall (which would be S.); that the wall closed behind her; a final letter on Day 28. These are proposals only. See `DECISIONS.md`.
+*Decided (4 December 2026):* she heard someone walking toward the wall from the player's side for years, and the footsteps stopped before the wall. She does not know who it was. She is not S.'s follower. Her side of the wall has a window and no door, and her last letter comes on Day 28. See `DECISIONS.md`.
 
 **Also part of the world, not to be altered without approval:** the man with the cart (keeps what people leave behind), the bird that knows your name, the grey hare, the well, the stone wall carved with names, and the wall door that is brick until it is not.
 
@@ -63,11 +63,11 @@ An honest inventory of the live game (one static file, about 1,500 lines, 108 sc
 
 **Progress without counters.** Locked lines in the story's own words ("not yet", with a rough "tomorrow" or "in a few days"), new things marked "new", places and people that open over the first weeks, and a hall and attic.
 
-**Reading and books.** Excerpts in the ruined library, and two lived-in book-worlds (The Yellow Wallpaper, Jekyll and Hyde) that leave marks in the room and a volume on the shelf.
+**Reading and books.** Excerpts in the ruined library. The two lived-in book-worlds (The Yellow Wallpaper, Jekyll and Hyde) are paused for new starters; anyone already inside one can finish it. A gentle replacement is next.
 
 **Connection (simulated or manual).** Traces left in the world are real marks, but other people's traces are written into the game (nothing is live). "Slips of paper" are text codes a finished player can share so a friend can read their journal. This needs no server.
 
-**Ending.** A gate on Day 30: stay, or go through the wall door. Going through starts a new round.
+**Ending.** A gate on Day 30: stay, or go through the wall door. Going through no longer restarts the story. Beginning again is an explicit choice made with the Cart Man.
 
 **Utility.** Menu with How to play, Continue, text size, sound toggle, export and import, a safe Erase Memory, an on-screen error message, a "Leave a review" link, a developer mode (`?dev=1`), and a smoke test (`tests/smoke.js`).
 
@@ -102,7 +102,7 @@ Safe and welcoming for children, with real depth for adults.
 - **No timed pressure.** No streaks, urgency, fear-of-missing-out, or punishment for absence. A missed day is never a lost one.
 - **No notifications, no interruptions to sell something.** Anything sold is cosmetic and never changes the story.
 - **No chat, friend lists, leaderboards or live strangers.** People appear only through what they leave behind.
-- **Being sent back to the start is in question.** See the loop decision in `DECISIONS.md`.
+- **No surprise restarts.** The story only begins again if the player asks the Cart Man for it.
 
 ## 9. How the story is written
 
@@ -151,20 +151,20 @@ Features are earned, not collected. Work in this order and do not skip ahead.
 Phases are in priority order. Items marked "pending" depend on `DECISIONS.md`.
 
 - **Phase 0: stabilise and learn (now, about two weeks).** Settle the working agreement, add a simple visitor counter, read the first reviews, decide the three open questions. No new features beyond what is approved.
-- **Phase 1: the place changes (weeks 2 to 5).** Permanent changes to the room and yard caused by player actions. A writing pass in the Director's voice. Typography refinements (proposed first). The loop and dark-books decisions (pending).
-- **Phase 2: deepen (months 2 to 3).** W.'s arc finished and tied into the world (pending). One or two gentle book-worlds (pending). A collective mystery around S. through shareable codes. A second month of content.
+- **Phase 1: the place changes (weeks 2 to 5).** Permanent changes to the room and yard caused by player actions. A writing pass in the Director's voice. Typography refinements (proposed first). The loop and dark-books decisions (decided and implemented).
+- **Phase 2: deepen (months 2 to 3).** W.'s arc finished and tied into the world (canon decided; switched off until the candle link and a voice pass). One or two gentle book-worlds, starting with The Secret Garden. A collective mystery around S. through shareable codes. A second month of content.
 - **Phase 3: connect (month 4 onward, gated).** More friend-to-friend codes. A decision on real traces, only if the gate is met.
 - **Phase 4: long term, gated.** Accounts, cloud saves, a shared universe, only if justified.
 
-## 14. Open decisions
+## 14. Decisions
 
-Three questions are open. Nothing has been decided silently, and nothing here should be treated as decided.
+Decided on 4 December 2026 by the Director's delegation, and recorded in `DECISIONS.md`:
 
-1. **The loop:** does leaving through the wall reset to Day 1, or does the world continue?
-2. **The dark books:** keep, soften, replace or pause?
-3. **W.'s letters:** ship as drafted, revise first, or hold?
+1. **The loop:** one continuing world. Beginning again is an explicit choice at the Cart Man.
+2. **The dark books:** paused for new starters, to be replaced by gentler books.
+3. **W.'s letters:** canon decided; held back until the candle link and a voice pass.
 
-See `DECISIONS.md`.
+Story answers are in `STORY.md`, section 6.
 
 ## If you are reading this after the author is gone
 
