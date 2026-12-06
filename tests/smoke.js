@@ -14,7 +14,7 @@ const store = {};
 global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
 global.window = global; global.addEventListener = () => {}; let scrolls = 0; global.scrollTo = () => { scrolls++; }; global.navigator = {}; global.setInterval = () => {}; global.location = { reload() {}, search: "" };
 let lastAlert = ""; global.alert = (m) => { lastAlert = String(m); }; global.confirm = () => true; let promptValue = null; global.prompt = () => promptValue;
-eval(m[1] + ";globalThis.G={scenes,get state(){return state},set state(v){state=v},freshState,show,startNewDay,makeLegacy,openMenu,closeMenu,rareAt,beginGame,importSave,setLetters:function(v){LETTERS_ENABLED=v;}};");
+eval(m[1] + ";globalThis.G={scenes,get state(){return state},set state(v){state=v},freshState,show,startNewDay,makeLegacy,openMenu,closeMenu,rareAt,beginGame,importSave,setLetters:function(v){LETTERS_ENABLED=v;},setDarkBooks:function(v){DARK_BOOKS_ENABLED=v;}};");
 const G = globalThis.G;
 
 const problems = {};
@@ -189,6 +189,32 @@ try {
   const before2 = scrolls; press("Look around");
   if (scrolls !== before2) flag("opening a fold scrolled the page");
 } catch (e) { flag("OPENING/HINT TEST CRASH: " + e.message); }
+
+// 7. The three story decisions: the loop never restarts by surprise, the dark books are paused, the letters stay off
+try {
+  const sl2 = G.freshState(); sl2.flags.introSeen = true; sl2.day = 31; sl2.flags.compassWall = true; sl2.sceneId = "ending_leave"; G.state = sl2; G.show();
+  press("Keep walking");
+  if (G.state.sceneId !== "ending_threshold") flag("leaving does not lead to the threshold scene");
+  if ((G.state.cycle || 1) !== 1 || G.state.day !== 31) flag("leaving through the wall reset the story");
+  press("Go back to the room"); if (G.state.sceneId !== "room") flag("the threshold scene does not lead back to the room");
+  const showing = (txt) => els.choices.children.some((c) => c.innerHTML.toLowerCase().indexOf(txt) > -1);
+  G.state.sceneId = "yard_cart"; G.show(); if (!showing("begin again")) press("Talk"); press("begin again");
+  if (G.state.sceneId !== "begin_again") flag("the Cart Man's begin-again choice is missing");
+  press("Not yet"); if (G.state.sceneId !== "yard_cart") flag("'Not yet' does not return to the cart");
+  if (!showing("begin again")) press("Talk"); press("begin again"); press("Begin again"); press("Get up");
+  if (G.state.cycle !== 2 || G.state.day !== 1) flag("beginning again did not start a new round");
+  if (!G.state.endings.length) flag("beginning again lost the endings");
+} catch (e) { flag("LOOP TEST CRASH: " + e.message); }
+try {
+  const sb = G.freshState(); sb.flags.introSeen = true; sb.day = 7; sb.sceneId = "library"; G.state = sb; G.show();
+  if (els.choices.children.some((c) => c.innerHTML.indexOf("The Yellow Wallpaper") > -1 && c.innerHTML.indexOf("Step into") > -1)) flag("a new player can start The Yellow Wallpaper although the books are paused");
+  const sp = G.freshState(); sp.flags.introSeen = true; sp.day = 7; sp.flags.ywS1 = true; sp.flags.ywDay = 6; sp.sceneId = "library"; G.state = sp; G.show();
+  if (!els.choices.children.some((c) => c.innerHTML.indexOf("yellow nursery") > -1)) flag("a player already inside the yellow book cannot finish it");
+  G.setDarkBooks(true);
+  const sd = G.freshState(); sd.flags.introSeen = true; sd.day = 7; sd.sceneId = "library"; G.state = sd; G.show();
+  if (!els.choices.children.some((c) => c.innerHTML.indexOf("Step into") > -1)) flag("the dark books cannot be switched back on");
+  G.setDarkBooks(false);
+} catch (e) { flag("DARK BOOKS TEST CRASH: " + e.message); }
 
 console.log("Rendered " + renders + " screens, clicked " + clicks + " buttons, played " + RUNS + " random games.");
 const keys = Object.keys(problems);
