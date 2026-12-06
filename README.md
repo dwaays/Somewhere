@@ -39,9 +39,12 @@ Add an object to `RARE` with a `name`, a `now` line (shown that morning), an `aw
 
 Add an object to `LETTERS` with a `day`, the text (`t` for one version, or `w` and `c` for warm and careful versions), and two short replies (`rw`, `rc`). Letters wait for the player, so none are missed.
 
-### The W. letters are switched off
+### Switches at the top of the script
 
-The letters are in the file but disabled (`LETTERS_ENABLED = false`) until the Director approves W.'s story. The test script turns them on temporarily to check them.
+- `LETTERS_ENABLED = false`: W.'s letters are written but held back until the candle link and a voice pass.
+- `DARK_BOOKS_ENABLED = false`: The Yellow Wallpaper and Jekyll and Hyde are paused for new players. Anyone already inside one can finish it.
+
+The test script turns both on temporarily to check them.
 
 ### Adding a scene
 
