@@ -1,8 +1,20 @@
 # Decision brief 001: the loop, the dark books and W.'s letters
 
-**For:** the Director. **From:** the Lead Developer. **Status:** open. Nothing below has been decided, and no game code has been changed for this brief.
+**For:** the Director. **From:** the Lead Developer. **Status:** decided on 4 December 2026, by the Director's delegation (see the log). The options below are kept as the record. Each decision can still be revised.
 
 Each decision lists how it works now, why it exists, the options, a recommendation, and whether it can be changed later without harming players.
+
+## Decision log (4 December 2026)
+
+The Director asked the Lead Developer to provide the best answers and proceed. These are recorded as decided and are implemented in the game. Each can still be revised.
+
+1. **The loop: Option C.** Leaving through the wall door no longer resets the story. After the two "leave" endings the player stops at the threshold and returns to the room. Beginning again happens only if the player asks the Cart Man for it, with a clear warning. The door can be used again. *Implemented.*
+2. **The dark books: Option D.** The Yellow Wallpaper and Jekyll and Hyde are paused for new starters (`DARK_BOOKS_ENABLED = false`). Anyone already inside one can finish it. Nothing is deleted. The first gentle book-world (The Secret Garden) is next and needs new writing. *Pause implemented; replacement pending.*
+3. **W.'s letters: Option B, then C.** The canon is decided (below) and the letters were revised to match. They stay switched off (`LETTERS_ENABLED = false`) until a candle left at the foot of the wall is linked to W. and the Director has done a voice pass. *Canon decided; shipping pending.*
+
+**W.'s canon (decided):** a person on the other side of the stone wall who writes through a crack. For years she heard someone walking toward the wall from the player's side. The footsteps stopped a little before the wall and never resumed. She does not know who it was and has decided it was someone kind. She is **not** S.'s follower. Her side of the wall has a window and no door. She is waiting without knowing for what. Her last letter comes on Day 28. What the wall is, and what is past it, is never explained. This replaces the earlier draft in which W. followed S.
+
+---
 
 ## Summary
 
@@ -116,7 +128,7 @@ Yes, very easily. Saves store only flags (`ywDone`, `jhDone` and so on). Hiding 
 
 ### What is established and what is invented
 - **Established by the Director:** W. is a person on the other side of the stone wall, passing letters through a crack, the romance and the tragedy, and the player should feel a longing to connect.
-- **Drafted by me, not approved:** the signature "W."; her side of the wall having a window and no door; that she came looking for someone who walked past the wall (which implies S.); that the wall closed behind her; the Day 28 final letter ("I was only ever a window"). These shape canon and need your approval.
+- **Drafted earlier (superseded by the decided canon in the log above):** the signature "W."; her side of the wall having a window and no door; that she came looking for someone who walked past the wall (which implies S.); that the wall closed behind her; the Day 28 final letter ("I was only ever a window"). These shape canon and need your approval.
 
 ### Its purpose
 It is the emotional core: longing, and a reason to return across Days 9 to 28, where the game is thin. It answers the request from a tester for "romance or even tragedy after the mystery".
